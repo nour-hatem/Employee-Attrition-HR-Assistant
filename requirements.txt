@@ -1,0 +1,24 @@
+# Core agent stack
+langgraph
+langchain
+langchain-core
+
+# ML and data
+pandas
+scikit-learn
+joblib
+
+# Retrieval and documents
+chromadb
+pymupdf
+
+# Graph database
+neo4j
+
+# Optional UI / configuration
+streamlit
+python-dotenv
+
+# Development
+pytest
+pytest-cov
