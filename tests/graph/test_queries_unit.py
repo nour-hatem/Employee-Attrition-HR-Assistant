@@ -1,7 +1,36 @@
-"""Unit coverage for graph query validation and failure handling."""
+"""Unit coverage for registry validation and query input handling."""
 
-from src.graph_db import queries
+import json
+
+import pytest
+
+from src.graph_db import queries, seed
 from src.graph_db.connection import GraphConnectionError
+from src.graph_db.seed import SeedValidationError
+
+
+def test_registry_loads_all_authoritative_policy_ids():
+    rows = seed.load_registry()
+    assert len(rows) == 36
+    assert rows[0]["policy_id"] == "RAG-37S-001"
+    assert rows[-1]["policy_id"] == "RAG-37S-036"
+    assert all("synthetic" not in row for row in rows)
+
+
+def test_registry_validation_rejects_malformed_policy_id(tmp_path):
+    registry = json.loads(seed.REGISTRY_PATH.read_text(encoding="utf-8"))
+    registry["sections"][0]["policy_id"] = "not-a-rag-policy"
+    path = tmp_path / "bad-registry.json"
+    path.write_text(json.dumps(registry), encoding="utf-8")
+    with pytest.raises(SeedValidationError, match="Invalid policy ID"):
+        seed.load_registry(path)
+
+
+def test_seed_validation_rejects_relationships_with_missing_nodes():
+    nodes, relationships = seed._build_seed_data()
+    nodes["JobRole"].pop()
+    with pytest.raises(SeedValidationError, match="missing node"):
+        seed._validate_seed(nodes, relationships)
 
 
 def test_unknown_question_type_returns_error():
@@ -10,20 +39,25 @@ def test_unknown_question_type_returns_error():
     assert result["error"]["code"] == "invalid_question_type"
 
 
-def test_missing_parameters_returns_error():
-    result = queries.query_hr_graph("training_for_department", {})
-    assert result["error"]["code"] == "invalid_parameters"
-
-
-def test_empty_string_returns_error():
-    result = queries.query_hr_graph("training_for_department", {"department": "  "})
-    assert result["error"]["code"] == "invalid_parameters"
-
-
-def test_wrong_parameter_types_return_error():
-    for value in (None, 7, ["Engineering"], {"name": "Engineering"}):
-        result = queries.query_hr_graph("training_for_department", {"department": value})
+def test_missing_empty_and_wrong_parameters_return_errors():
+    cases = [
+        ("training_for_department", {}),
+        ("training_for_department", {"department": "  "}),
+        ("training_for_department", {"department": None}),
+        ("training_for_department", {"department": 7}),
+        ("training_for_department", {"department": ["Design"]}),
+        ("training_for_department", {"department": {"name": "Design"}}),
+        ("policy_details", {"policy_id": "not-a-rag-policy"}),
+    ]
+    for question_type, parameters in cases:
+        result = queries.query_hr_graph(question_type, parameters)
+        assert result["success"] is False
         assert result["error"]["code"] == "invalid_parameters"
+
+
+def test_parameter_object_type_is_validated():
+    result = queries.query_hr_graph("training_for_department", ["Design"])
+    assert result["error"]["code"] == "invalid_parameters"
 
 
 def test_connection_failure_maps_to_graph_unavailable(monkeypatch):
@@ -31,6 +65,29 @@ def test_connection_failure_maps_to_graph_unavailable(monkeypatch):
         raise GraphConnectionError("unreachable")
 
     monkeypatch.setattr(queries, "get_driver", fail_connection)
-    result = queries.query_hr_graph("training_for_department", {"department": "Engineering"})
+    result = queries.query_hr_graph("training_for_department", {"department": "Design"})
     assert result["success"] is False
     assert result["error"]["code"] == "graph_unavailable"
+
+
+def test_query_failure_maps_to_query_failed(monkeypatch):
+    class BrokenSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def run(self, *_args, **_kwargs):
+            raise RuntimeError("query failed")
+
+    class BrokenDriver:
+        def session(self, **_kwargs):
+            return BrokenSession()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(queries, "get_driver", BrokenDriver)
+    result = queries.query_hr_graph("training_for_department", {"department": "Design"})
+    assert result["error"]["code"] == "query_failed"
