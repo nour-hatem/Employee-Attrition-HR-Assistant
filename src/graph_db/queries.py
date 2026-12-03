@@ -178,19 +178,27 @@ def _is_graph_connectivity_error(error: Exception) -> bool:
 def query_hr_graph(question_type: str, parameters: dict | None = None) -> dict:
     """Execute an approved graph question and return structured entity results."""
     try:
-        if not isinstance(question_type, str) or question_type not in QUESTION_REGISTRY:
+        if question_type is None or not isinstance(question_type, str) or question_type not in QUESTION_REGISTRY:
             return _error("invalid_question_type", "The requested graph question type is not supported.")
         if parameters is None:
-            parameters = {}
+            return _error("invalid_parameters", "Parameters must be provided as an object.")
         if not isinstance(parameters, dict):
             return _error("invalid_parameters", "Parameters must be provided as an object.")
 
         spec = QUESTION_REGISTRY[question_type]
+        unexpected = set(parameters) - set(spec["required_params"])
+        if unexpected:
+            return _error(
+                "invalid_parameters",
+                "Unknown parameter key(s): " + ", ".join(sorted(unexpected)),
+            )
         cleaned = {}
         for name in spec["required_params"]:
             value = parameters.get(name)
             if not isinstance(value, str) or not value.strip():
                 return _error("invalid_parameters", f"Parameter '{name}' must be a non-empty string.")
+            if len(value) > 200:
+                return _error("invalid_parameters", f"Parameter '{name}' must be at most 200 characters.")
             normalized = _normalize_parameter(value)
             if name == "policy_id" and not POLICY_ID_PATTERN.fullmatch(value.strip()):
                 return _error("invalid_parameters", "policy_id must match RAG-37S-###.")

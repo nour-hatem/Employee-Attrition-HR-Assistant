@@ -51,6 +51,8 @@ Each result has exactly the keys `entity`, `relationship`, and `properties`. For
 
 The graph owner's default is to accept free-text `department` and `job_role` arguments and match them case-insensitively after trimming and collapsing whitespace, against canonical names or their aliases. The graph does not extract these values from a user message.
 
+The graph owner's default input limit is 200 characters per string parameter, measured before trimming. Only the parameter names listed for a question type are accepted; extra keys and `parameters=None` return `invalid_parameters`. `question_type=None` returns `invalid_question_type`. Unicode strings are accepted subject to the same length limit.
+
 If `data.results` is empty, the agent must say that the graph has no match and must not invent entities. It may use other grounded sources if available, while keeping the graph's empty result clear.
 
 ### Errors and agent reactions

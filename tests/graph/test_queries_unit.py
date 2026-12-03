@@ -109,6 +109,54 @@ def test_parameter_object_type_is_validated():
     assert result["error"]["code"] == "invalid_parameters"
 
 
+def test_none_question_and_parameters_return_explicit_errors():
+    assert queries.query_hr_graph(None, {"department": "Design"})["error"]["code"] == "invalid_question_type"
+    assert queries.query_hr_graph("training_for_department", None)["error"]["code"] == "invalid_parameters"
+
+
+def test_long_string_and_extra_parameter_are_rejected():
+    long_result = queries.query_hr_graph("training_for_department", {"department": "D" * 201})
+    extra_result = queries.query_hr_graph(
+        "training_for_department",
+        {"department": "Design", "employee_id": "not forwarded"},
+    )
+    assert long_result["error"]["code"] == "invalid_parameters"
+    assert extra_result["error"]["code"] == "invalid_parameters"
+
+
+def test_unicode_parameter_is_normalized_and_bound(monkeypatch):
+    call = {}
+
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def run(self, cypher, **parameters):
+            call["cypher"] = cypher
+            call["parameters"] = parameters
+            return []
+
+    class FakeDriver:
+        def session(self, **_kwargs):
+            return FakeSession()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(queries, "get_driver", FakeDriver)
+    result = queries.query_hr_graph(
+        "training_for_department",
+        {"department": "  MÜNCHEN   Ops  "},
+    )
+    assert result["success"] is True
+    assert result["data"]["results"] == []
+    assert call["parameters"] == {"department": "münchen ops"}
+    assert "münchen" not in call["cypher"]
+
+
 def test_connection_failure_maps_to_graph_unavailable(monkeypatch):
     def fail_connection():
         raise GraphConnectionError("unreachable")
