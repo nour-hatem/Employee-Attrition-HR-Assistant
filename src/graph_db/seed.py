@@ -344,6 +344,17 @@ def _clear_application_nodes(tx, labels: list[str]) -> None:
     ).consume()
 
 
+def _seed_transaction(tx, nodes_by_label: dict, relationships: list[dict], reset: bool) -> None:
+    """Reset and write the complete application graph in one transaction."""
+    if reset:
+        _clear_application_nodes(tx, list(SCHEMA["nodes"]))
+    for label in NODE_FILES.values():
+        _merge_nodes(tx, label, UNIQUE_KEYS[label], nodes_by_label[label])
+    for label in ("HRPolicy", "Benefit"):
+        _merge_nodes(tx, label, UNIQUE_KEYS[label], nodes_by_label[label])
+    _merge_relationships(tx, relationships)
+
+
 def _counts(driver) -> dict:
     counts = {"nodes": {}, "relationships": {}}
     with driver.session(database=config.NEO4J_DATABASE) as session:
@@ -361,20 +372,9 @@ def _counts(driver) -> dict:
 def seed_database(driver, reset: bool = False) -> dict:
     """Validate and merge the registry and graph samples into Neo4j."""
     nodes_by_label, relationships = _build_seed_data()
-    labels = list(SCHEMA["nodes"])
-    if reset:
-        with driver.session(database=config.NEO4J_DATABASE) as session:
-            session.execute_write(_clear_application_nodes, labels)
     apply_schema(driver)
-
-    for filename, label in NODE_FILES.items():
-        with driver.session(database=config.NEO4J_DATABASE) as session:
-            session.execute_write(_merge_nodes, label, UNIQUE_KEYS[label], nodes_by_label[label])
-    for label in ("HRPolicy", "Benefit"):
-        with driver.session(database=config.NEO4J_DATABASE) as session:
-            session.execute_write(_merge_nodes, label, UNIQUE_KEYS[label], nodes_by_label[label])
     with driver.session(database=config.NEO4J_DATABASE) as session:
-        session.execute_write(_merge_relationships, relationships)
+        session.execute_write(_seed_transaction, nodes_by_label, relationships, reset)
     return _counts(driver)
 
 

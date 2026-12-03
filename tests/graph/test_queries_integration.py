@@ -4,7 +4,8 @@ import pytest
 
 from src.graph_db.connection import GraphConnectionError, close_driver, get_driver
 from src.graph_db.queries import list_question_types, query_hr_graph
-from src.graph_db.seed import seed_database
+from src.graph_db import seed as seed_module
+from src.graph_db.seed import _counts, seed_database
 
 pytestmark = pytest.mark.integration
 
@@ -43,6 +44,21 @@ def test_seed_is_idempotent_and_counts_are_stable(graph_driver, seeded_graph):
     }
     assert second["relationships"]["OFFERS"] == 120
     assert second["relationships"]["DEFINED_IN"] == 24
+
+
+def test_failed_reset_reseed_rolls_back_existing_graph(graph_driver, seeded_graph, monkeypatch):
+    before = _counts(graph_driver)
+    merge_relationships = seed_module._merge_relationships
+
+    def fail_after_relationship_writes(tx, relationships):
+        merge_relationships(tx, relationships)
+        raise RuntimeError("forced transaction failure")
+
+    monkeypatch.setattr(seed_module, "_merge_relationships", fail_after_relationship_writes)
+    with pytest.raises(RuntimeError, match="forced transaction failure"):
+        seed_database(graph_driver, reset=True)
+
+    assert _counts(graph_driver) == before
 
 
 def test_governed_by_mapping_and_company_benefits(seeded_graph):
