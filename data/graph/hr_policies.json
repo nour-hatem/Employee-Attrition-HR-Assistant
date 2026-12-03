@@ -1,0 +1,5 @@
+[
+  {"policy_id": "hrp:37signals:placeholder-people-guide:learning-support", "title": "Placeholder learning support policy", "source": "placeholder-people-guide", "section": "learning-support"},
+  {"policy_id": "hrp:37signals:placeholder-people-guide:flexible-work", "title": "Placeholder flexible work policy", "source": "placeholder-people-guide", "section": "flexible-work"},
+  {"policy_id": "hrp:37signals:placeholder-people-guide:wellbeing", "title": "Placeholder wellbeing policy", "source": "placeholder-people-guide", "section": "wellbeing"}
+]

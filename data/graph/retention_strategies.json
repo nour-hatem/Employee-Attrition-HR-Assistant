@@ -1,0 +1,5 @@
+[
+  {"strategy_id": "strategy:career-growth", "name": "Career growth", "description": "A synthetic strategy focused on development and progression.", "synthetic": true},
+  {"strategy_id": "strategy:manager-support", "name": "Manager support", "description": "A synthetic strategy focused on effective manager support.", "synthetic": true},
+  {"strategy_id": "strategy:work-life", "name": "Work-life support", "description": "A synthetic strategy focused on sustainable work practices.", "synthetic": true}
+]

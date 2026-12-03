@@ -1,0 +1,5 @@
+[
+  {"benefit_id": "benefit:learning", "name": "Learning stipend", "description": "A synthetic annual allowance for job-related learning."},
+  {"benefit_id": "benefit:flexible-work", "name": "Flexible work", "description": "A synthetic flexible-work arrangement."},
+  {"benefit_id": "benefit:wellbeing", "name": "Wellbeing support", "description": "A synthetic wellbeing resource."}
+]

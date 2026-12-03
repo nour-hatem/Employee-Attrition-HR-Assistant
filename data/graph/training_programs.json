@@ -1,0 +1,6 @@
+[
+  {"program_id": "training:technical-foundations", "name": "Technical foundations", "level": "intermediate", "synthetic": true},
+  {"program_id": "training:people-leadership", "name": "People leadership essentials", "level": "intermediate", "synthetic": true},
+  {"program_id": "training:consultative-selling", "name": "Consultative selling", "level": "beginner", "synthetic": true},
+  {"program_id": "training:manager-coaching", "name": "Manager coaching skills", "level": "advanced", "synthetic": true}
+]
