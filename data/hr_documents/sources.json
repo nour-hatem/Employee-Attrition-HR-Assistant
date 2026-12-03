@@ -1,0 +1,9 @@
+{
+  "sample/basecamp-handbook": {
+    "corpus": "37signals Employee Handbook (sample)",
+    "is_sample": true,
+    "accessed_on": "2026-12-03",
+    "license_status": "Reuse terms should be confirmed before redistribution",
+    "source_url_prefix": "https://github.com/basecamp/handbook/blob/c9536061f26d0b5bd9f2f900d63e27e9f4deb4ed"
+  }
+}
