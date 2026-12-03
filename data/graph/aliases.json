@@ -33,7 +33,7 @@
     "Head of Customer Support (M3)": []
   },
   "dataset_aliases_pending_ml_owner": {
-    "departments": {},
-    "job_roles": {}
+    "Department": {},
+    "JobRole": {}
   }
 }

@@ -88,7 +88,20 @@ The graph owner's current role vocabulary, exactly as stored, is:
 - QA roles: `Senior QA Tester (L3)`, `Lead QA Tester (L4)`
 - Customer Support roles: `Junior Customer Support Rep (L1)`, `Customer Support Rep (L2)`, `Senior Customer Support Rep (L3)`, `Lead Customer Support Rep (L4)`, `Principal Customer Support Rep (L5)`, `Customer Support Manager (M1)`, `Senior Customer Support Manager (M2)`, `Head of Customer Support (M3)`
 
-The graph owner's default is to keep model and dataset values unchanged. If dataset department or role values differ, the ML owner supplies a table mapping each dataset value to one of the graph names above; the graph owner records approved mappings under `dataset_aliases_pending_ml_owner` in `data/graph/aliases.json`. Natural language aliases already present in that file are not guesses about dataset encodings.
+The graph owner's default is to keep model and dataset values unchanged. If dataset department or role values differ, the ML owner supplies a table mapping each dataset value to one of the graph names above; the graph owner records approved mappings under `dataset_aliases_pending_ml_owner` in `data/graph/aliases.json`. Its exact shape is a graph label mapped to canonical graph names, each mapped to a list of dataset values:
+
+```json
+{
+  "Department": {
+    "<graph department name>": ["<dataset department value>"]
+  },
+  "JobRole": {
+    "<graph job role name>": ["<dataset job role value>"]
+  }
+}
+```
+
+The shipped maps are empty until the ML owner provides real values. Natural language aliases already present in that file are not guesses about dataset encodings.
 
 The graph owner asks the ML owner to provide the exact department and job-role column values and the final feature key names. These are open items below; no model or dataset change is implied by this contract.
 

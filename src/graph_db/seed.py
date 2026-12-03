@@ -143,10 +143,11 @@ def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
     dataset_aliases = aliases.get("dataset_aliases_pending_ml_owner")
     if (
         not isinstance(dataset_aliases, dict)
-        or dataset_aliases.get("departments") != {}
-        or dataset_aliases.get("job_roles") != {}
+        or set(dataset_aliases) != {"Department", "JobRole"}
     ):
-        raise SeedValidationError("Dataset aliases must remain empty until the ML owner provides mappings.")
+        raise SeedValidationError(
+            "dataset_aliases_pending_ml_owner must contain Department and JobRole mappings."
+        )
 
     nodes_by_label = {}
     for filename, label in NODE_FILES.items():
@@ -165,11 +166,23 @@ def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
         expected_names = {row.get("name") for row in nodes_by_label[label]}
         if set(mapping) != expected_names:
             raise SeedValidationError(f"aliases.json {label} names must match the graph seed names exactly.")
+        dataset_mapping = dataset_aliases[label]
+        if not isinstance(dataset_mapping, dict) or set(dataset_mapping) - expected_names:
+            raise SeedValidationError(
+                f"Dataset aliases for {label} must map existing graph names to alias lists."
+            )
         for row in nodes_by_label[label]:
             values = mapping[row["name"]]
             if not isinstance(values, list) or any(not isinstance(value, str) or not value.strip() for value in values):
                 raise SeedValidationError(f"Aliases for {row['name']} must be a list of non-empty strings.")
-            row["aliases"] = values
+            dataset_values = dataset_mapping.get(row["name"], [])
+            if not isinstance(dataset_values, list) or any(
+                not isinstance(value, str) or not value.strip() for value in dataset_values
+            ):
+                raise SeedValidationError(
+                    f"Dataset aliases for {row['name']} must be a list of non-empty strings."
+                )
+            row["aliases"] = values + dataset_values
             if label == "JobRole" and not isinstance(row.get("synthetic"), bool):
                 raise SeedValidationError(f"JobRole {row['name']} must declare whether it is synthetic.")
 

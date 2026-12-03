@@ -33,6 +33,26 @@ def test_seed_validation_rejects_relationships_with_missing_nodes():
         seed._validate_seed(nodes, relationships)
 
 
+def test_dataset_aliases_are_merged_by_graph_name(monkeypatch):
+    load_json = seed._load_json
+
+    def load_with_dataset_aliases(filename):
+        data = load_json(filename)
+        if filename == "aliases.json":
+            data["dataset_aliases_pending_ml_owner"] = {
+                "Department": {"Designers": ["Dataset design team"]},
+                "JobRole": {"Programmer (L2)": ["Dataset programmer"]},
+            }
+        return data
+
+    monkeypatch.setattr(seed, "_load_json", load_with_dataset_aliases)
+    nodes, _ = seed._build_seed_data()
+    departments = {row["name"]: row for row in nodes["Department"]}
+    roles = {row["name"]: row for row in nodes["JobRole"]}
+    assert "Dataset design team" in departments["Designers"]["aliases"]
+    assert "Dataset programmer" in roles["Programmer (L2)"]["aliases"]
+
+
 def test_unknown_question_type_returns_error():
     result = queries.query_hr_graph("delete_everything", {})
     assert result["success"] is False
