@@ -6,6 +6,7 @@ from src.graph_db.connection import GraphConnectionError, close_driver, get_driv
 from src.graph_db.queries import list_question_types, query_hr_graph
 from src.graph_db import seed as seed_module
 from src.graph_db.seed import _counts, seed_database
+from src.utils import config
 
 pytestmark = pytest.mark.integration
 
@@ -59,6 +60,29 @@ def test_failed_reset_reseed_rolls_back_existing_graph(graph_driver, seeded_grap
         seed_database(graph_driver, reset=True)
 
     assert _counts(graph_driver) == before
+
+
+def test_reset_preserves_nodes_with_unrelated_labels(graph_driver, seeded_graph):
+    marker = "graph-reset-preserve-test"
+    with graph_driver.session(database=config.NEO4J_DATABASE) as session:
+        session.run(
+            "CREATE (:GraphResetTest {marker: $marker})",
+            marker=marker,
+        ).consume()
+    try:
+        seed_database(graph_driver, reset=True)
+        with graph_driver.session(database=config.NEO4J_DATABASE) as session:
+            record = session.run(
+                "MATCH (n:GraphResetTest {marker: $marker}) RETURN count(n) AS count",
+                marker=marker,
+            ).single()
+        assert record["count"] == 1
+    finally:
+        with graph_driver.session(database=config.NEO4J_DATABASE) as session:
+            session.run(
+                "MATCH (n:GraphResetTest {marker: $marker}) DETACH DELETE n",
+                marker=marker,
+            ).consume()
 
 
 def test_governed_by_mapping_and_company_benefits(seeded_graph):
