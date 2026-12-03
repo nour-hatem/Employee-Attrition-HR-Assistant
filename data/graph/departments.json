@@ -1,5 +1,7 @@
 [
-  {"name": "Engineering", "aliases": ["Product Engineering", "Technology"]},
-  {"name": "Sales", "aliases": ["Revenue", "Commercial"]},
-  {"name": "Human Resources", "aliases": ["HR", "People"]}
+  {"name": "Designers"},
+  {"name": "Ops"},
+  {"name": "Programmers"},
+  {"name": "QA"},
+  {"name": "Customer Support"}
 ]

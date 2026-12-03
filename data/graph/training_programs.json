@@ -1,6 +1,7 @@
 [
-  {"program_id": "training:technical-foundations", "name": "Technical foundations", "level": "intermediate", "synthetic": true},
-  {"program_id": "training:people-leadership", "name": "People leadership essentials", "level": "intermediate", "synthetic": true},
-  {"program_id": "training:consultative-selling", "name": "Consultative selling", "level": "beginner", "synthetic": true},
-  {"program_id": "training:manager-coaching", "name": "Manager coaching skills", "level": "advanced", "synthetic": true}
+  {"program_id": "synthetic-training:designers", "name": "Synthetic Designers Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:ops", "name": "Synthetic Ops Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:programmers", "name": "Synthetic Programmers Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:qa", "name": "Synthetic QA Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:customer-support", "name": "Synthetic Customer Support Development Workshop", "level": "sample", "synthetic": true}
 ]

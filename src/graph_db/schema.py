@@ -5,20 +5,31 @@ from src.utils import config
 SCHEMA = {
     "nodes": {
         "Department": ("name", "aliases"),
-        "JobRole": ("name", "aliases"),
-        "Benefit": ("benefit_id", "name", "description"),
+        "JobRole": ("name", "aliases", "synthetic"),
+        "Benefit": ("benefit_id", "name"),
         "TrainingProgram": ("program_id", "name", "level", "synthetic"),
-        "HRPolicy": ("policy_id", "title", "source", "section"),
+        "HRPolicy": (
+            "policy_id",
+            "title",
+            "source_file",
+            "section_heading",
+            "topics",
+            "synthetic",
+        ),
         "RetentionStrategy": ("strategy_id", "name", "description", "synthetic"),
     },
     "relationships": (
         ("Department", "HAS_ROLE", "JobRole"),
         ("Department", "OFFERS", "Benefit"),
+        ("Department", "GOVERNED_BY", "HRPolicy"),
         ("JobRole", "RECOMMENDS", "TrainingProgram"),
         ("HRPolicy", "SUPPORTS", "RetentionStrategy"),
         ("TrainingProgram", "SUPPORTS", "RetentionStrategy"),
         ("Benefit", "DEFINED_IN", "HRPolicy"),
     ),
+    "relationship_properties": {
+        ("HRPolicy", "SUPPORTS", "RetentionStrategy"): ("basis",),
+    },
     "constraints": (
         ("Department", "name"),
         ("JobRole", "name"),

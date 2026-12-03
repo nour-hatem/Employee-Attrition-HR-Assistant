@@ -1,24 +1,479 @@
 [
-  {"type": "HAS_ROLE", "from": {"name": "Engineering"}, "to": {"name": "Software Engineer"}},
-  {"type": "HAS_ROLE", "from": {"name": "Engineering"}, "to": {"name": "Engineering Manager"}},
-  {"type": "HAS_ROLE", "from": {"name": "Sales"}, "to": {"name": "Account Executive"}},
-  {"type": "HAS_ROLE", "from": {"name": "Human Resources"}, "to": {"name": "People Partner"}},
-  {"type": "OFFERS", "from": {"name": "Engineering"}, "to": {"benefit_id": "benefit:learning"}},
-  {"type": "OFFERS", "from": {"name": "Engineering"}, "to": {"benefit_id": "benefit:flexible-work"}},
-  {"type": "OFFERS", "from": {"name": "Sales"}, "to": {"benefit_id": "benefit:flexible-work"}},
-  {"type": "OFFERS", "from": {"name": "Human Resources"}, "to": {"benefit_id": "benefit:wellbeing"}},
-  {"type": "RECOMMENDS", "from": {"name": "Software Engineer"}, "to": {"program_id": "training:technical-foundations"}},
-  {"type": "RECOMMENDS", "from": {"name": "Engineering Manager"}, "to": {"program_id": "training:people-leadership"}},
-  {"type": "RECOMMENDS", "from": {"name": "Account Executive"}, "to": {"program_id": "training:consultative-selling"}},
-  {"type": "RECOMMENDS", "from": {"name": "People Partner"}, "to": {"program_id": "training:manager-coaching"}},
-  {"type": "SUPPORTS", "from": {"policy_id": "hrp:37signals:placeholder-people-guide:learning-support"}, "to": {"strategy_id": "strategy:career-growth"}},
-  {"type": "SUPPORTS", "from": {"policy_id": "hrp:37signals:placeholder-people-guide:flexible-work"}, "to": {"strategy_id": "strategy:work-life"}},
-  {"type": "SUPPORTS", "from": {"policy_id": "hrp:37signals:placeholder-people-guide:wellbeing"}, "to": {"strategy_id": "strategy:manager-support"}},
-  {"type": "SUPPORTS", "from": {"program_id": "training:technical-foundations"}, "to": {"strategy_id": "strategy:career-growth"}},
-  {"type": "SUPPORTS", "from": {"program_id": "training:people-leadership"}, "to": {"strategy_id": "strategy:manager-support"}},
-  {"type": "SUPPORTS", "from": {"program_id": "training:consultative-selling"}, "to": {"strategy_id": "strategy:career-growth"}},
-  {"type": "SUPPORTS", "from": {"program_id": "training:manager-coaching"}, "to": {"strategy_id": "strategy:manager-support"}},
-  {"type": "DEFINED_IN", "from": {"benefit_id": "benefit:learning"}, "to": {"policy_id": "hrp:37signals:placeholder-people-guide:learning-support"}},
-  {"type": "DEFINED_IN", "from": {"benefit_id": "benefit:flexible-work"}, "to": {"policy_id": "hrp:37signals:placeholder-people-guide:flexible-work"}},
-  {"type": "DEFINED_IN", "from": {"benefit_id": "benefit:wellbeing"}, "to": {"policy_id": "hrp:37signals:placeholder-people-guide:wellbeing"}}
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Designers"
+    },
+    "to": {
+      "name": "Designer (L2)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Designer (L2)"
+    },
+    "to": {
+      "program_id": "synthetic-training:designers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Designers"
+    },
+    "to": {
+      "name": "Senior Designer (L3)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Senior Designer (L3)"
+    },
+    "to": {
+      "program_id": "synthetic-training:designers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Designers"
+    },
+    "to": {
+      "name": "Lead Designer (L4)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Lead Designer (L4)"
+    },
+    "to": {
+      "program_id": "synthetic-training:designers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Designers"
+    },
+    "to": {
+      "name": "Principal Designer (L5)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Principal Designer (L5)"
+    },
+    "to": {
+      "program_id": "synthetic-training:designers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Ops"
+    },
+    "to": {
+      "name": "Junior SRE (L1)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Junior SRE (L1)"
+    },
+    "to": {
+      "program_id": "synthetic-training:ops"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Ops"
+    },
+    "to": {
+      "name": "SRE (L2)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "SRE (L2)"
+    },
+    "to": {
+      "program_id": "synthetic-training:ops"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Ops"
+    },
+    "to": {
+      "name": "Senior SRE (L3)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Senior SRE (L3)"
+    },
+    "to": {
+      "program_id": "synthetic-training:ops"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Ops"
+    },
+    "to": {
+      "name": "Lead SRE (L4)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Lead SRE (L4)"
+    },
+    "to": {
+      "program_id": "synthetic-training:ops"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Ops"
+    },
+    "to": {
+      "name": "Principal SRE (L5)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Principal SRE (L5)"
+    },
+    "to": {
+      "program_id": "synthetic-training:ops"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Programmers"
+    },
+    "to": {
+      "name": "Junior Programmer (L1)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Junior Programmer (L1)"
+    },
+    "to": {
+      "program_id": "synthetic-training:programmers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Programmers"
+    },
+    "to": {
+      "name": "Programmer (L2)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Programmer (L2)"
+    },
+    "to": {
+      "program_id": "synthetic-training:programmers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Programmers"
+    },
+    "to": {
+      "name": "Senior Programmer (L3)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Senior Programmer (L3)"
+    },
+    "to": {
+      "program_id": "synthetic-training:programmers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Programmers"
+    },
+    "to": {
+      "name": "Lead Programmer (L4)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Lead Programmer (L4)"
+    },
+    "to": {
+      "program_id": "synthetic-training:programmers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Programmers"
+    },
+    "to": {
+      "name": "Principal Programmer (L5)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Principal Programmer (L5)"
+    },
+    "to": {
+      "program_id": "synthetic-training:programmers"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "QA"
+    },
+    "to": {
+      "name": "Senior QA Tester (L3)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Senior QA Tester (L3)"
+    },
+    "to": {
+      "program_id": "synthetic-training:qa"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "QA"
+    },
+    "to": {
+      "name": "Lead QA Tester (L4)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Lead QA Tester (L4)"
+    },
+    "to": {
+      "program_id": "synthetic-training:qa"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Junior Customer Support Rep (L1)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Junior Customer Support Rep (L1)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Customer Support Rep (L2)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Customer Support Rep (L2)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Senior Customer Support Rep (L3)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Senior Customer Support Rep (L3)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Lead Customer Support Rep (L4)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Lead Customer Support Rep (L4)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Principal Customer Support Rep (L5)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Principal Customer Support Rep (L5)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Customer Support Manager (M1)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Customer Support Manager (M1)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Senior Customer Support Manager (M2)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Senior Customer Support Manager (M2)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "HAS_ROLE",
+    "from": {
+      "name": "Customer Support"
+    },
+    "to": {
+      "name": "Head of Customer Support (M3)"
+    }
+  },
+  {
+    "type": "RECOMMENDS",
+    "from": {
+      "name": "Head of Customer Support (M3)"
+    },
+    "to": {
+      "program_id": "synthetic-training:customer-support"
+    }
+  },
+  {
+    "type": "SUPPORTS",
+    "from": {
+      "program_id": "synthetic-training:designers"
+    },
+    "to": {
+      "strategy_id": "synthetic-strategy:career-growth"
+    }
+  },
+  {
+    "type": "SUPPORTS",
+    "from": {
+      "program_id": "synthetic-training:ops"
+    },
+    "to": {
+      "strategy_id": "synthetic-strategy:manager-support"
+    }
+  },
+  {
+    "type": "SUPPORTS",
+    "from": {
+      "program_id": "synthetic-training:programmers"
+    },
+    "to": {
+      "strategy_id": "synthetic-strategy:career-growth"
+    }
+  },
+  {
+    "type": "SUPPORTS",
+    "from": {
+      "program_id": "synthetic-training:qa"
+    },
+    "to": {
+      "strategy_id": "synthetic-strategy:manager-support"
+    }
+  },
+  {
+    "type": "SUPPORTS",
+    "from": {
+      "program_id": "synthetic-training:customer-support"
+    },
+    "to": {
+      "strategy_id": "synthetic-strategy:manager-support"
+    }
+  }
 ]

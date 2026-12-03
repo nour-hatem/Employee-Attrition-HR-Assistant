@@ -1,0 +1,39 @@
+{
+  "departments": {
+    "Designers": ["Design"],
+    "Ops": ["Operations"],
+    "Programmers": ["Programming", "Developers"],
+    "QA": [],
+    "Customer Support": ["Support"]
+  },
+  "job_roles": {
+    "Designer (L2)": [],
+    "Senior Designer (L3)": [],
+    "Lead Designer (L4)": [],
+    "Principal Designer (L5)": [],
+    "Junior SRE (L1)": [],
+    "SRE (L2)": [],
+    "Senior SRE (L3)": [],
+    "Lead SRE (L4)": [],
+    "Principal SRE (L5)": [],
+    "Junior Programmer (L1)": [],
+    "Programmer (L2)": ["Developer", "Developers"],
+    "Senior Programmer (L3)": [],
+    "Lead Programmer (L4)": [],
+    "Principal Programmer (L5)": [],
+    "Senior QA Tester (L3)": [],
+    "Lead QA Tester (L4)": [],
+    "Junior Customer Support Rep (L1)": [],
+    "Customer Support Rep (L2)": [],
+    "Senior Customer Support Rep (L3)": [],
+    "Lead Customer Support Rep (L4)": [],
+    "Principal Customer Support Rep (L5)": [],
+    "Customer Support Manager (M1)": [],
+    "Senior Customer Support Manager (M2)": [],
+    "Head of Customer Support (M3)": []
+  },
+  "dataset_aliases_pending_ml_owner": {
+    "departments": {},
+    "job_roles": {}
+  }
+}

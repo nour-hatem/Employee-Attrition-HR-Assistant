@@ -1,64 +1,278 @@
-"""Load the versioned JSON graph seed into Neo4j."""
+"""Validate and seed the HR graph from its registry and JSON samples."""
 
+import argparse
 import json
+import re
+import sys
+from collections import defaultdict
 from pathlib import Path
 
 from src.graph_db.connection import close_driver, get_driver
 from src.graph_db.schema import SCHEMA, apply_schema
 from src.utils import config
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "graph"
+ROOT_DIR = Path(__file__).resolve().parents[2]
+DATA_DIR = ROOT_DIR / "data" / "graph"
+REGISTRY_PATH = ROOT_DIR / "docs" / "rag-policy-sections.json"
+POLICY_ID_PATTERN = re.compile(r"^RAG-37S-\d{3}$")
+UNIQUE_KEYS = {label: key for label, key in SCHEMA["constraints"]}
 NODE_FILES = {
     "departments.json": "Department",
     "job_roles.json": "JobRole",
-    "benefits.json": "Benefit",
     "training_programs.json": "TrainingProgram",
-    "hr_policies.json": "HRPolicy",
     "retention_strategies.json": "RetentionStrategy",
 }
-UNIQUE_KEYS = {label: key for label, key in SCHEMA["constraints"]}
+GOVERNED_BY_SOURCE = {
+    "titles-for-designers.md": "Designers",
+    "titles-for-ops.md": "Ops",
+    "titles-for-programmers.md": "Programmers",
+    "titles-for-QA.md": "QA",
+    "titles-for-support.md": "Customer Support",
+}
+
+
+class SeedValidationError(ValueError):
+    """Raised when graph seed input is malformed or internally inconsistent."""
+
+
+def load_registry(path: Path = REGISTRY_PATH) -> list[dict]:
+    """Load and validate all registry policy rows without changing their source."""
+    try:
+        with Path(path).open(encoding="utf-8") as registry_file:
+            registry = json.load(registry_file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SeedValidationError(f"Could not read policy registry: {exc}") from exc
+
+    if not isinstance(registry, dict) or not isinstance(registry.get("sections"), list):
+        raise SeedValidationError("Policy registry must be an object containing a sections list.")
+
+    sections = registry["sections"]
+    seen = set()
+    for index, row in enumerate(sections, start=1):
+        if not isinstance(row, dict):
+            raise SeedValidationError(f"Policy registry section {index} must be an object.")
+        required = ("policy_id", "title", "source_file", "section_heading", "topics")
+        if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required[:4]):
+            raise SeedValidationError(f"Policy registry section {index} has missing text fields.")
+        policy_id = row["policy_id"]
+        if not POLICY_ID_PATTERN.fullmatch(policy_id):
+            raise SeedValidationError(f"Invalid policy ID in registry section {index}: {policy_id!r}.")
+        if policy_id in seen:
+            raise SeedValidationError(f"Duplicate policy ID in registry: {policy_id}.")
+        seen.add(policy_id)
+        topics = row["topics"]
+        if (
+            not isinstance(topics, list)
+            or any(not isinstance(topic, str) or not topic.strip() for topic in topics)
+            or len(topics) != len(set(topics))
+        ):
+            raise SeedValidationError(f"Policy {policy_id} must have a list of unique topic strings.")
+
+    expected = {f"RAG-37S-{number:03d}" for number in range(1, 37)}
+    if seen != expected:
+        raise SeedValidationError("Policy registry must contain IDs RAG-37S-001 through RAG-37S-036 exactly once.")
+    return sections
 
 
 def _load_json(filename: str):
-    with (DATA_DIR / filename).open(encoding="utf-8") as seed_file:
-        return json.load(seed_file)
+    try:
+        with (DATA_DIR / filename).open(encoding="utf-8") as seed_file:
+            return json.load(seed_file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SeedValidationError(f"Could not read graph seed file {filename}: {exc}") from exc
+
+
+def _identity(label: str, row: dict) -> tuple[str, str]:
+    key = UNIQUE_KEYS[label]
+    if key not in row or not isinstance(row[key], str) or not row[key].strip():
+        raise SeedValidationError(f"A {label} seed row needs a non-empty {key}.")
+    return label, row[key]
+
+
+def _validate_seed(nodes_by_label: dict, relationships: list[dict]) -> None:
+    identities = set()
+    for label, rows in nodes_by_label.items():
+        if label not in SCHEMA["nodes"] or not isinstance(rows, list):
+            raise SeedValidationError(f"Invalid node seed collection for {label}.")
+        for row in rows:
+            if not isinstance(row, dict):
+                raise SeedValidationError(f"Every {label} seed row must be an object.")
+            identity = _identity(label, row)
+            if identity in identities:
+                raise SeedValidationError(f"Duplicate {label} seed identity: {identity[1]}.")
+            identities.add(identity)
+
+    allowed = defaultdict(list)
+    for from_label, rel_type, to_label in SCHEMA["relationships"]:
+        allowed[rel_type].append((from_label, to_label))
+    for index, row in enumerate(relationships, start=1):
+        if not isinstance(row, dict) or row.get("type") not in allowed:
+            raise SeedValidationError(f"Seed relationship {index} has an unknown type.")
+        endpoints = None
+        endpoint_labels = None
+        for from_label, to_label in allowed[row["type"]]:
+            start_key, end_key = UNIQUE_KEYS[from_label], UNIQUE_KEYS[to_label]
+            if isinstance(row.get("from"), dict) and isinstance(row.get("to"), dict):
+                if start_key in row["from"] and end_key in row["to"]:
+                    endpoint_labels = (from_label, to_label)
+                    endpoints = (
+                        (from_label, row["from"][start_key]),
+                        (to_label, row["to"][end_key]),
+                    )
+                    break
+        if endpoints is None:
+            raise SeedValidationError(f"Seed relationship {index} does not match its schema endpoints.")
+        if any(endpoint not in identities for endpoint in endpoints):
+            raise SeedValidationError(f"Seed relationship {index} references a missing node.")
+        properties = row.get("properties", {})
+        valid_properties = set(SCHEMA["relationship_properties"].get(
+            (endpoint_labels[0], row["type"], endpoint_labels[1]), ()
+        ))
+        if not isinstance(properties, dict) or set(properties) - valid_properties:
+            raise SeedValidationError(f"Seed relationship {index} has unsupported properties.")
+        if valid_properties and properties != {"basis": "inferred"}:
+            raise SeedValidationError(f"Seed relationship {index} must use basis='inferred'.")
+
+
+def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
+    """Build all graph rows, deriving policies and benefits from the registry."""
+    policy_rows = load_registry()
+    aliases = _load_json("aliases.json")
+    if not isinstance(aliases, dict):
+        raise SeedValidationError("aliases.json must contain an object.")
+    dataset_aliases = aliases.get("dataset_aliases_pending_ml_owner")
+    if (
+        not isinstance(dataset_aliases, dict)
+        or dataset_aliases.get("departments") != {}
+        or dataset_aliases.get("job_roles") != {}
+    ):
+        raise SeedValidationError("Dataset aliases must remain empty until the ML owner provides mappings.")
+
+    nodes_by_label = {}
+    for filename, label in NODE_FILES.items():
+        rows = _load_json(filename)
+        if not isinstance(rows, list):
+            raise SeedValidationError(f"{filename} must contain a JSON list.")
+        nodes_by_label[label] = rows
+
+    aliases_by_label = {
+        "Department": aliases.get("departments"),
+        "JobRole": aliases.get("job_roles"),
+    }
+    for label, mapping in aliases_by_label.items():
+        if not isinstance(mapping, dict):
+            raise SeedValidationError(f"aliases.json must contain a {label} mapping.")
+        expected_names = {row.get("name") for row in nodes_by_label[label]}
+        if set(mapping) != expected_names:
+            raise SeedValidationError(f"aliases.json {label} names must match the graph seed names exactly.")
+        for row in nodes_by_label[label]:
+            values = mapping[row["name"]]
+            if not isinstance(values, list) or any(not isinstance(value, str) or not value.strip() for value in values):
+                raise SeedValidationError(f"Aliases for {row['name']} must be a list of non-empty strings.")
+            row["aliases"] = values
+            if label == "JobRole" and not isinstance(row.get("synthetic"), bool):
+                raise SeedValidationError(f"JobRole {row['name']} must declare whether it is synthetic.")
+
+    policies = [
+        {
+            "policy_id": row["policy_id"],
+            "title": row["title"],
+            "source_file": row["source_file"],
+            "section_heading": row["section_heading"],
+            "topics": row["topics"],
+            "synthetic": False,
+        }
+        for row in policy_rows
+    ]
+    nodes_by_label["HRPolicy"] = policies
+    benefits = [
+        {"benefit_id": f"benefit:{row['policy_id']}", "name": row["title"]}
+        for row in policy_rows
+        if "benefits" in row["topics"]
+    ]
+    nodes_by_label["Benefit"] = benefits
+
+    relationships = _load_json("relationships.json")
+    if not isinstance(relationships, list):
+        raise SeedValidationError("relationships.json must contain a JSON list.")
+    for relationship in relationships:
+        if isinstance(relationship, dict):
+            relationship.setdefault("properties", {})
+    for department in nodes_by_label["Department"]:
+        for policy in policy_rows:
+            source_name = Path(policy["source_file"]).name
+            if "career_development" in policy["topics"] and GOVERNED_BY_SOURCE.get(source_name) == department["name"]:
+                relationships.append(
+                    {"type": "GOVERNED_BY", "from": {"name": department["name"]}, "to": {"policy_id": policy["policy_id"]}}
+                )
+        for benefit in benefits:
+            relationships.append(
+                {"type": "OFFERS", "from": {"name": department["name"]}, "to": {"benefit_id": benefit["benefit_id"]}}
+            )
+    for policy in policy_rows:
+        if "benefits" in policy["topics"]:
+            relationships.append(
+                {
+                    "type": "DEFINED_IN",
+                    "from": {"benefit_id": f"benefit:{policy['policy_id']}"},
+                    "to": {"policy_id": policy["policy_id"]},
+                }
+            )
+
+    strategy_ids = [row["strategy_id"] for row in nodes_by_label["RetentionStrategy"]]
+    if not strategy_ids:
+        raise SeedValidationError("At least one synthetic retention strategy is required.")
+    strategy_index = 0
+    for policy in policy_rows:
+        if "retention_related" in policy["topics"]:
+            relationships.append(
+                {
+                    "type": "SUPPORTS",
+                    "from": {"policy_id": policy["policy_id"]},
+                    "to": {"strategy_id": strategy_ids[strategy_index % len(strategy_ids)]},
+                    "properties": {"basis": "inferred"},
+                }
+            )
+            strategy_index += 1
+
+    _validate_seed(nodes_by_label, relationships)
+    return nodes_by_label, relationships
 
 
 def _merge_nodes(tx, label: str, key: str, rows: list[dict]) -> None:
-    query = (
-        f"UNWIND $rows AS row MERGE (n:{label} {{{key}: row.{key}}}) "
-        "SET n += row"
-    )
+    query = f"UNWIND $rows AS row MERGE (n:{label} {{{key}: row.{key}}}) SET n += row"
     tx.run(query, rows=rows).consume()
 
 
 def _merge_relationships(tx, rows: list[dict]) -> None:
-    allowed = {}
+    endpoints = defaultdict(list)
     for from_label, rel_type, to_label in SCHEMA["relationships"]:
-        allowed.setdefault(rel_type, []).append((from_label, to_label))
-    grouped = {}
+        endpoints[rel_type].append((from_label, to_label))
+    grouped = defaultdict(list)
     for row in rows:
-        rel_type = row["type"]
-        endpoints = next(
-            (pair for pair in allowed[rel_type]
-             if UNIQUE_KEYS[pair[0]] in row["from"] and UNIQUE_KEYS[pair[1]] in row["to"]),
-            None,
-        )
-        if endpoints is None:
-            raise ValueError(f"Seed relationship {rel_type} does not match the schema")
-        keys = (UNIQUE_KEYS[endpoints[0]], UNIQUE_KEYS[endpoints[1]])
-        grouped.setdefault((rel_type, endpoints, keys), []).append(row)
+        for from_label, to_label in endpoints[row["type"]]:
+            from_key, to_key = UNIQUE_KEYS[from_label], UNIQUE_KEYS[to_label]
+            if from_key in row["from"] and to_key in row["to"]:
+                grouped[(row["type"], from_label, from_key, to_label, to_key)].append(row)
+                break
 
-    for (rel_type, endpoints, keys), batch in grouped.items():
-        from_label, to_label = endpoints
-        from_key, to_key = keys
+    for (rel_type, from_label, from_key, to_label, to_key), batch in grouped.items():
         query = (
             f"UNWIND $rows AS row "
             f"MATCH (a:{from_label} {{{from_key}: row.from.{from_key}}}) "
             f"MATCH (b:{to_label} {{{to_key}: row.to.{to_key}}}) "
-            f"MERGE (a)-[:{rel_type}]->(b)"
+            f"MERGE (a)-[r:{rel_type}]->(b) "
+            "SET r += coalesce(row.properties, {})"
         )
         tx.run(query, rows=batch).consume()
+
+
+def _clear_application_nodes(tx, labels: list[str]) -> None:
+    tx.run(
+        "MATCH (n) WHERE any(label IN labels(n) WHERE label IN $labels) "
+        "DETACH DELETE n",
+        labels=labels,
+    ).consume()
 
 
 def _counts(driver) -> dict:
@@ -67,33 +281,45 @@ def _counts(driver) -> dict:
         for label in SCHEMA["nodes"]:
             record = session.run(f"MATCH (n:{label}) RETURN count(n) AS count").single()
             counts["nodes"][label] = record["count"]
-        for _, rel_type, _ in SCHEMA["relationships"]:
+        for from_label, rel_type, to_label in SCHEMA["relationships"]:
             record = session.run(
-                f"MATCH ()-[r:{rel_type}]->() RETURN count(r) AS count"
+                f"MATCH (a:{from_label})-[r:{rel_type}]->(b:{to_label}) RETURN count(r) AS count"
             ).single()
-            counts["relationships"][rel_type] = record["count"]
+            counts["relationships"][rel_type] = counts["relationships"].get(rel_type, 0) + record["count"]
     return counts
 
 
-def seed_database(driver) -> dict:
-    """Apply constraints and merge each seed file in its own transaction."""
-    apply_schema(driver)
-    for filename, label in NODE_FILES.items():
-        rows = _load_json(filename)
+def seed_database(driver, reset: bool = False) -> dict:
+    """Validate and merge the registry and graph samples into Neo4j."""
+    nodes_by_label, relationships = _build_seed_data()
+    labels = list(SCHEMA["nodes"])
+    if reset:
         with driver.session(database=config.NEO4J_DATABASE) as session:
-            session.execute_write(_merge_nodes, label, UNIQUE_KEYS[label], rows)
+            session.execute_write(_clear_application_nodes, labels)
+    apply_schema(driver)
 
-    relationship_rows = _load_json("relationships.json")
+    for filename, label in NODE_FILES.items():
+        with driver.session(database=config.NEO4J_DATABASE) as session:
+            session.execute_write(_merge_nodes, label, UNIQUE_KEYS[label], nodes_by_label[label])
+    for label in ("HRPolicy", "Benefit"):
+        with driver.session(database=config.NEO4J_DATABASE) as session:
+            session.execute_write(_merge_nodes, label, UNIQUE_KEYS[label], nodes_by_label[label])
     with driver.session(database=config.NEO4J_DATABASE) as session:
-        session.execute_write(_merge_relationships, relationship_rows)
+        session.execute_write(_merge_relationships, relationships)
     return _counts(driver)
 
 
-def main() -> None:
-    """Seed the configured database and print resulting graph counts."""
+def main(argv: list[str] | None = None) -> None:
+    """Seed the configured database and print counts by node label and relationship type."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reset", action="store_true", help="Delete only graph application labels before seeding.")
+    arguments = parser.parse_args(argv)
     driver = get_driver()
     try:
-        print(json.dumps(seed_database(driver), indent=2, sort_keys=True))
+        print(json.dumps(seed_database(driver, reset=arguments.reset), indent=2, sort_keys=True))
+    except SeedValidationError as exc:
+        print(f"Seed validation failed: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
     finally:
         close_driver(driver)
 
