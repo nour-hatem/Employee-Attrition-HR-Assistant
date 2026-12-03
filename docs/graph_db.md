@@ -93,3 +93,12 @@ python -m pytest -q tests/graph
 ```
 
 Integration tests seed the graph, check stable counts and aliases, and run every question through `src.agent.tools`. They skip if Neo4j is unreachable. Test outcomes are written without query values or personal data to `logs/graph_tests.log` using the application's logger.
+
+## Manual CLI
+
+The CLI prints registered query results or errors as formatted JSON. Use `--list` to see question types and their required parameters.
+
+```bash
+python -m src.graph_db.cli --list
+python -m src.graph_db.cli training_for_department --param department=Designers
+```
