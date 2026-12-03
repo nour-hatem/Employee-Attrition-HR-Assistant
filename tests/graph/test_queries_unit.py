@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from neo4j.exceptions import ServiceUnavailable, SessionExpired
 
 from src.graph_db import queries, seed
 from src.graph_db.connection import GraphConnectionError
@@ -111,3 +112,53 @@ def test_query_failure_maps_to_query_failed(monkeypatch):
     monkeypatch.setattr(queries, "get_driver", BrokenDriver)
     result = queries.query_hr_graph("training_for_department", {"department": "Design"})
     assert result["error"]["code"] == "query_failed"
+
+
+@pytest.mark.parametrize(
+    ("failure_stage", "exception"),
+    [
+        ("session", ServiceUnavailable("service unavailable")),
+        ("run", SessionExpired("session expired")),
+        ("records", ServiceUnavailable("connection lost while reading")),
+    ],
+)
+def test_query_time_connectivity_errors_map_to_graph_unavailable(monkeypatch, failure_stage, exception):
+    class BrokenRecords:
+        def __iter__(self):
+            raise exception
+
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def run(self, *_args, **_kwargs):
+            if failure_stage == "run":
+                raise exception
+            return BrokenRecords()
+
+    class FakeDriver:
+        def session(self, **_kwargs):
+            if failure_stage == "session":
+                raise exception
+            return FakeSession()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(queries, "get_driver", FakeDriver)
+    result = queries.query_hr_graph("training_for_department", {"department": "Design"})
+    assert result["error"]["code"] == "graph_unavailable"
+
+
+def test_validation_exception_is_mapped_without_escaping(monkeypatch):
+    class BrokenParameters(dict):
+        def get(self, *_args, **_kwargs):
+            raise RuntimeError("broken mapping")
+
+    monkeypatch.setattr(queries, "get_driver", lambda: pytest.fail("validation must precede connection"))
+    result = queries.query_hr_graph("training_for_department", BrokenParameters())
+    assert result["success"] is False
+    assert result["error"]["code"] == "invalid_parameters"

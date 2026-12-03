@@ -158,25 +158,45 @@ def _normalize_parameter(value: str) -> str:
     return " ".join(value.split()).lower()
 
 
+def _is_graph_connectivity_error(error: Exception) -> bool:
+    """Identify Neo4j connection errors, including wrapped driver exceptions."""
+    try:
+        from neo4j.exceptions import ServiceUnavailable, SessionExpired
+    except ImportError:
+        return False
+
+    current = error
+    seen = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, (ServiceUnavailable, SessionExpired)):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
 def query_hr_graph(question_type: str, parameters: dict | None = None) -> dict:
     """Execute an approved graph question and return structured entity results."""
-    if not isinstance(question_type, str) or question_type not in QUESTION_REGISTRY:
-        return _error("invalid_question_type", "The requested graph question type is not supported.")
-    if parameters is None:
-        parameters = {}
-    if not isinstance(parameters, dict):
-        return _error("invalid_parameters", "Parameters must be provided as an object.")
+    try:
+        if not isinstance(question_type, str) or question_type not in QUESTION_REGISTRY:
+            return _error("invalid_question_type", "The requested graph question type is not supported.")
+        if parameters is None:
+            parameters = {}
+        if not isinstance(parameters, dict):
+            return _error("invalid_parameters", "Parameters must be provided as an object.")
 
-    spec = QUESTION_REGISTRY[question_type]
-    cleaned = {}
-    for name in spec["required_params"]:
-        value = parameters.get(name)
-        if not isinstance(value, str) or not value.strip():
-            return _error("invalid_parameters", f"Parameter '{name}' must be a non-empty string.")
-        normalized = _normalize_parameter(value)
-        if name == "policy_id" and not POLICY_ID_PATTERN.fullmatch(value.strip()):
-            return _error("invalid_parameters", "policy_id must match RAG-37S-###.")
-        cleaned[name] = value.strip() if name == "policy_id" else normalized
+        spec = QUESTION_REGISTRY[question_type]
+        cleaned = {}
+        for name in spec["required_params"]:
+            value = parameters.get(name)
+            if not isinstance(value, str) or not value.strip():
+                return _error("invalid_parameters", f"Parameter '{name}' must be a non-empty string.")
+            normalized = _normalize_parameter(value)
+            if name == "policy_id" and not POLICY_ID_PATTERN.fullmatch(value.strip()):
+                return _error("invalid_parameters", "policy_id must match RAG-37S-###.")
+            cleaned[name] = value.strip() if name == "policy_id" else normalized
+    except Exception:
+        return _error("invalid_parameters", "The supplied graph question parameters are invalid.")
 
     driver = None
     try:
@@ -209,7 +229,9 @@ def query_hr_graph(question_type: str, parameters: dict | None = None) -> dict:
         return {"success": True, "data": data, "error": None}
     except GraphConnectionError:
         return _error("graph_unavailable", "The HR knowledge graph is unavailable.")
-    except Exception:
+    except Exception as exc:
+        if _is_graph_connectivity_error(exc):
+            return _error("graph_unavailable", "The HR knowledge graph is unavailable.")
         return _error("query_failed", "The HR graph query could not be completed.")
     finally:
         if driver is not None:
