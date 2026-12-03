@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Designer (L2)",
+    "synthetic": false
+  },
+  {
+    "name": "Senior Designer (L3)",
+    "synthetic": false
+  },
+  {
+    "name": "Lead Designer (L4)",
+    "synthetic": false
+  },
+  {
+    "name": "Principal Designer (L5)",
+    "synthetic": false
+  },
+  {
+    "name": "Junior SRE (L1)",
+    "synthetic": false
+  },
+  {
+    "name": "SRE (L2)",
+    "synthetic": false
+  },
+  {
+    "name": "Senior SRE (L3)",
+    "synthetic": false
+  },
+  {
+    "name": "Lead SRE (L4)",
+    "synthetic": false
+  },
+  {
+    "name": "Principal SRE (L5)",
+    "synthetic": false
+  },
+  {
+    "name": "Junior Programmer (L1)",
+    "synthetic": false
+  },
+  {
+    "name": "Programmer (L2)",
+    "synthetic": false
+  },
+  {
+    "name": "Senior Programmer (L3)",
+    "synthetic": false
+  },
+  {
+    "name": "Lead Programmer (L4)",
+    "synthetic": false
+  },
+  {
+    "name": "Principal Programmer (L5)",
+    "synthetic": false
+  },
+  {
+    "name": "Senior QA Tester (L3)",
+    "synthetic": false
+  },
+  {
+    "name": "Lead QA Tester (L4)",
+    "synthetic": false
+  },
+  {
+    "name": "Junior Customer Support Rep (L1)",
+    "synthetic": false
+  },
+  {
+    "name": "Customer Support Rep (L2)",
+    "synthetic": false
+  },
+  {
+    "name": "Senior Customer Support Rep (L3)",
+    "synthetic": false
+  },
+  {
+    "name": "Lead Customer Support Rep (L4)",
+    "synthetic": false
+  },
+  {
+    "name": "Principal Customer Support Rep (L5)",
+    "synthetic": false
+  },
+  {
+    "name": "Customer Support Manager (M1)",
+    "synthetic": false
+  },
+  {
+    "name": "Senior Customer Support Manager (M2)",
+    "synthetic": false
+  },
+  {
+    "name": "Head of Customer Support (M3)",
+    "synthetic": false
+  }
+]

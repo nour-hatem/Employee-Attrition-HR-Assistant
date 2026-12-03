@@ -1,0 +1,7 @@
+[
+  {"program_id": "synthetic-training:designers", "name": "Synthetic Designers Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:ops", "name": "Synthetic Ops Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:programmers", "name": "Synthetic Programmers Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:qa", "name": "Synthetic QA Development Workshop", "level": "sample", "synthetic": true},
+  {"program_id": "synthetic-training:customer-support", "name": "Synthetic Customer Support Development Workshop", "level": "sample", "synthetic": true}
+]
