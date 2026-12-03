@@ -35,5 +35,17 @@ Run the RAG tests with:
 python -m pytest tests/test_rag.py -q
 ```
 
+## HTTP endpoint
+
+Start the API with `uvicorn src.app.api:app --reload`. Then open
+`http://127.0.0.1:8000/docs`, or send a question from PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/search -ContentType 'application/json' -Body '{"query":"What benefits are available?","k":3}'
+```
+
+`GET /health` checks that the API is running. `POST /search` accepts `query`,
+optional `k`, and optional Chroma `filters`; it returns passages with source metadata.
+
 Use `filters={"is_sample": True}` to search sample data only. Chroma and its model
 are saved under `chroma_db/`. The model downloads the first time it is used.

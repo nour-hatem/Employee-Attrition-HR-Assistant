@@ -18,6 +18,9 @@ neo4j
 # Optional UI / configuration
 streamlit
 python-dotenv
+fastapi
+uvicorn
+httpx
 
 # Development
 pytest<9.2
