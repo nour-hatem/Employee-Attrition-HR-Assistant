@@ -1,26 +1,48 @@
-"""Predefined, parameterized Neo4j queries for HR graph questions."""
+"""Static, parameterized Neo4j queries for HR graph questions."""
+
+import re
 
 from src.graph_db.connection import GraphConnectionError, close_driver, get_driver
 from src.utils import config
 
+POLICY_ID_PATTERN = re.compile(r"^RAG-37S-\d{3}$")
+_NORMALIZE_DEPARTMENT = "replace(toLower(trim(d.name)), '\\\\s+', ' ')"
+_NORMALIZE_ROLE = "replace(toLower(trim(j.name)), '\\\\s+', ' ')"
+_NORMALIZE_DEPARTMENT_ALIAS = "replace(toLower(trim(alias)), '\\\\s+', ' ')"
+_NORMALIZE_ROLE_ALIAS = "replace(toLower(trim(alias)), '\\\\s+', ' ')"
 
+
+def _department_match() -> str:
+    return (
+        f"{_NORMALIZE_DEPARTMENT} = $department OR any(alias IN d.aliases "
+        f"WHERE {_NORMALIZE_DEPARTMENT_ALIAS} = $department)"
+    )
+
+
+def _role_match() -> str:
+    return (
+        f"{_NORMALIZE_ROLE} = $job_role OR any(alias IN j.aliases "
+        f"WHERE {_NORMALIZE_ROLE_ALIAS} = $job_role)"
+    )
+
+
+DEPARTMENT_MATCH = _department_match()
+ROLE_MATCH = _role_match()
 QUESTION_REGISTRY = {
     "training_for_department": {
-        "cypher": """
+        "cypher": f"""
             MATCH (d:Department)-[:HAS_ROLE]->(:JobRole)-[:RECOMMENDS]->(p:TrainingProgram)
-            WHERE toLower(d.name) = toLower($department)
-               OR any(alias IN d.aliases WHERE toLower(alias) = toLower($department))
-            RETURN p.name AS entity, 'RECOMMENDS' AS relationship, properties(p) AS properties
+            WHERE {DEPARTMENT_MATCH}
+            RETURN DISTINCT p.name AS entity, 'RECOMMENDS' AS relationship, properties(p) AS properties
             ORDER BY entity
         """,
         "required_params": ("department",),
-        "description": "Find training programs recommended for roles in a department.",
+        "description": "Find synthetic training programs recommended for roles in a department.",
     },
     "training_for_role": {
-        "cypher": """
+        "cypher": f"""
             MATCH (j:JobRole)-[:RECOMMENDS]->(p:TrainingProgram)
-            WHERE toLower(j.name) = toLower($job_role)
-               OR any(alias IN j.aliases WHERE toLower(alias) = toLower($job_role))
+            WHERE {ROLE_MATCH}
             RETURN p.name AS entity, 'RECOMMENDS' AS relationship, properties(p) AS properties
             ORDER BY entity
         """,
@@ -28,44 +50,41 @@ QUESTION_REGISTRY = {
         "description": "Find training programs recommended for a job role.",
     },
     "benefits_for_department": {
-        "cypher": """
+        "cypher": f"""
             MATCH (d:Department)-[:OFFERS]->(b:Benefit)
-            WHERE toLower(d.name) = toLower($department)
-               OR any(alias IN d.aliases WHERE toLower(alias) = toLower($department))
+            WHERE {DEPARTMENT_MATCH}
             RETURN b.name AS entity, 'OFFERS' AS relationship, properties(b) AS properties
             ORDER BY entity
         """,
         "required_params": ("department",),
-        "description": "Find benefits offered by a department.",
+        "description": "Find company-wide benefits offered in a department.",
     },
     "roles_in_department": {
-        "cypher": """
+        "cypher": f"""
             MATCH (d:Department)-[:HAS_ROLE]->(j:JobRole)
-            WHERE toLower(d.name) = toLower($department)
-               OR any(alias IN d.aliases WHERE toLower(alias) = toLower($department))
+            WHERE {DEPARTMENT_MATCH}
             RETURN j.name AS entity, 'HAS_ROLE' AS relationship, properties(j) AS properties
             ORDER BY entity
         """,
         "required_params": ("department",),
-        "description": "Find job roles in a department.",
+        "description": "Find handbook job titles in a department.",
     },
     "policies_for_strategy": {
-        "cypher": """
+        "cypher": f"""
             MATCH (p:HRPolicy)-[:SUPPORTS]->(s:RetentionStrategy)
-            WHERE toLower(s.name) = toLower($strategy)
-               OR toLower(s.strategy_id) = toLower($strategy)
+            WHERE replace(toLower(trim(s.name)), '\\\\s+', ' ') = $strategy
+               OR replace(toLower(trim(s.strategy_id)), '\\\\s+', ' ') = $strategy
             RETURN p.title AS entity, 'SUPPORTS' AS relationship, properties(p) AS properties
             ORDER BY entity
         """,
         "required_params": ("strategy",),
-        "description": "Find HR policies linked to a retention strategy.",
+        "description": "Find policies tagged retention-related and inferred to support a strategy.",
     },
     "retention_resources_for_department": {
-        "cypher": """
+        "cypher": f"""
             MATCH (d:Department)
-            WHERE toLower(d.name) = toLower($department)
-               OR any(alias IN d.aliases WHERE toLower(alias) = toLower($department))
-            CALL {
+            WHERE {DEPARTMENT_MATCH}
+            CALL {{
                 WITH d
                 MATCH (d)-[:OFFERS]->(b:Benefit)
                 RETURN b.name AS entity, 'OFFERS' AS relationship, properties(b) AS properties
@@ -77,18 +96,51 @@ QUESTION_REGISTRY = {
                 WITH d
                 MATCH (d)-[:HAS_ROLE]->(:JobRole)-[:RECOMMENDS]->(:TrainingProgram)-[:SUPPORTS]->(s:RetentionStrategy)
                 RETURN s.name AS entity, 'SUPPORTS' AS relationship, properties(s) AS properties
-            }
-            RETURN entity, relationship, properties
+            }}
+            RETURN DISTINCT entity, relationship, properties
             ORDER BY relationship, entity
         """,
         "required_params": ("department",),
-        "description": "Aggregate benefits, training programs, and retention strategies for a department.",
+        "description": "Aggregate benefits, training programs, and synthetic retention strategies for a department.",
+    },
+    "policies_for_department": {
+        "cypher": f"""
+            MATCH (d:Department)
+            WHERE {DEPARTMENT_MATCH}
+            CALL {{
+                WITH d
+                MATCH (d)-[:GOVERNED_BY]->(p:HRPolicy)
+                RETURN p, 'GOVERNED_BY' AS relationship
+                UNION
+                WITH d
+                MATCH (:Benefit)-[:DEFINED_IN]->(p:HRPolicy)
+                RETURN p, 'DEFINED_IN' AS relationship
+            }}
+            RETURN DISTINCT p.title AS entity, relationship, properties(p) AS properties
+            ORDER BY entity
+        """,
+        "required_params": ("department",),
+        "description": "Find department career policies and company-wide benefit policies.",
+    },
+    "policy_details": {
+        "cypher": """
+            MATCH (p:HRPolicy {policy_id: $policy_id})
+            RETURN p.title AS entity, 'POLICY_DETAILS' AS relationship, properties(p) AS properties
+            UNION ALL
+            MATCH (b:Benefit)-[:DEFINED_IN]->(p:HRPolicy {policy_id: $policy_id})
+            RETURN b.name AS entity, 'DEFINED_IN' AS relationship, properties(b) AS properties
+            UNION ALL
+            MATCH (p:HRPolicy {policy_id: $policy_id})-[:SUPPORTS]->(s:RetentionStrategy)
+            RETURN s.name AS entity, 'SUPPORTS' AS relationship, properties(s) AS properties
+        """,
+        "required_params": ("policy_id",),
+        "description": "Resolve a RAG policy ID to its graph policy, benefits, and inferred strategies.",
     },
 }
 
 
 def list_question_types() -> dict:
-    """Return public descriptions and required parameters for graph questions."""
+    """Return descriptions and required parameters for registered questions."""
     return {
         name: {
             "required_params": list(spec["required_params"]),
@@ -102,8 +154,12 @@ def _error(code: str, message: str) -> dict:
     return {"success": False, "data": None, "error": {"code": code, "message": message}}
 
 
+def _normalize_parameter(value: str) -> str:
+    return " ".join(value.split()).lower()
+
+
 def query_hr_graph(question_type: str, parameters: dict | None = None) -> dict:
-    """Execute an approved graph question and return a stable result shape."""
+    """Execute an approved graph question and return structured entity results."""
     if not isinstance(question_type, str) or question_type not in QUESTION_REGISTRY:
         return _error("invalid_question_type", "The requested graph question type is not supported.")
     if parameters is None:
@@ -117,21 +173,36 @@ def query_hr_graph(question_type: str, parameters: dict | None = None) -> dict:
         value = parameters.get(name)
         if not isinstance(value, str) or not value.strip():
             return _error("invalid_parameters", f"Parameter '{name}' must be a non-empty string.")
-        cleaned[name] = value.strip()
+        normalized = _normalize_parameter(value)
+        if name == "policy_id" and not POLICY_ID_PATTERN.fullmatch(value.strip()):
+            return _error("invalid_parameters", "policy_id must match RAG-37S-###.")
+        cleaned[name] = value.strip() if name == "policy_id" else normalized
 
     driver = None
     try:
         driver = get_driver()
         with driver.session(database=config.NEO4J_DATABASE) as session:
             records = session.run(spec["cypher"], **cleaned)
-            results = [
-                {
-                    "entity": record["entity"],
-                    "relationship": record["relationship"],
-                    "properties": dict(record["properties"] or {}),
-                }
-                for record in records
-            ]
+            results = []
+            for record in records:
+                properties = dict(record["properties"] or {})
+                if record["relationship"] in {"GOVERNED_BY", "DEFINED_IN", "SUPPORTS", "POLICY_DETAILS"} and (
+                    "policy_id" in properties
+                ):
+                    properties = {
+                        "policy_id": properties.get("policy_id"),
+                        "title": properties.get("title"),
+                        "source_file": properties.get("source_file"),
+                        "section_heading": properties.get("section_heading"),
+                        **properties,
+                    }
+                results.append(
+                    {
+                        "entity": record["entity"],
+                        "relationship": record["relationship"],
+                        "properties": properties,
+                    }
+                )
         data = {"results": results}
         if not results:
             data["note"] = "No matching graph records were found."
