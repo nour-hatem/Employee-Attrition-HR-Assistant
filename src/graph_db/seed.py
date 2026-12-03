@@ -90,34 +90,85 @@ def _identity(label: str, row: dict) -> tuple[str, str]:
 
 
 def _validate_seed(nodes_by_label: dict, relationships: list[dict]) -> None:
+    if set(nodes_by_label) != set(SCHEMA["nodes"]):
+        raise SeedValidationError("Seed node labels must match the graph schema exactly.")
     identities = set()
     for label, rows in nodes_by_label.items():
         if label not in SCHEMA["nodes"] or not isinstance(rows, list):
             raise SeedValidationError(f"Invalid node seed collection for {label}.")
-        for row in rows:
+        expected_properties = set(SCHEMA["nodes"][label])
+        property_types = SCHEMA["property_types"][label]
+        if set(property_types) != expected_properties:
+            raise SeedValidationError(f"Schema property types are incomplete for {label}.")
+        normalized_names = {}
+        for index, row in enumerate(rows, start=1):
             if not isinstance(row, dict):
-                raise SeedValidationError(f"Every {label} seed row must be an object.")
+                raise SeedValidationError(f"{label} row {index} must be a JSON object.")
+            missing = expected_properties - set(row)
+            extra = set(row) - expected_properties
+            if missing or extra:
+                details = []
+                if missing:
+                    details.append("missing " + ", ".join(sorted(missing)))
+                if extra:
+                    details.append("unknown " + ", ".join(sorted(extra)))
+                raise SeedValidationError(f"{label} row {index} has invalid properties: {'; '.join(details)}.")
+            for property_name, expected_type in property_types.items():
+                value = row[property_name]
+                if isinstance(expected_type, tuple):
+                    valid = (
+                        isinstance(value, expected_type[0])
+                        and all(isinstance(item, expected_type[1]) and item.strip() for item in value)
+                    )
+                else:
+                    valid = isinstance(value, expected_type)
+                    if expected_type is str:
+                        valid = valid and bool(value.strip())
+                    if expected_type is bool:
+                        valid = type(value) is bool
+                if not valid:
+                    raise SeedValidationError(
+                        f"{label} row {index} property '{property_name}' has an invalid type or value."
+                    )
             identity = _identity(label, row)
             if identity in identities:
                 raise SeedValidationError(f"Duplicate {label} seed identity: {identity[1]}.")
             identities.add(identity)
+            if "name" in row and "aliases" in row:
+                for name in (row["name"], *row["aliases"]):
+                    normalized = " ".join(name.split()).lower()
+                    previous_owner = normalized_names.get(normalized)
+                    if previous_owner is not None:
+                        raise SeedValidationError(
+                            f"Normalized alias collision in {label}: {name!r} matches {previous_owner!r}."
+                        )
+                    normalized_names[normalized] = row["name"]
 
+    if not isinstance(relationships, list):
+        raise SeedValidationError("Seed relationships must be a JSON list.")
     allowed = defaultdict(list)
     for from_label, rel_type, to_label in SCHEMA["relationships"]:
         allowed[rel_type].append((from_label, to_label))
     for index, row in enumerate(relationships, start=1):
         if not isinstance(row, dict) or row.get("type") not in allowed:
             raise SeedValidationError(f"Seed relationship {index} has an unknown type.")
+        if set(row) - {"type", "from", "to", "properties"}:
+            raise SeedValidationError(f"Seed relationship {index} has unknown properties.")
         endpoints = None
         endpoint_labels = None
         for from_label, to_label in allowed[row["type"]]:
             start_key, end_key = UNIQUE_KEYS[from_label], UNIQUE_KEYS[to_label]
             if isinstance(row.get("from"), dict) and isinstance(row.get("to"), dict):
-                if start_key in row["from"] and end_key in row["to"]:
+                if set(row["from"]) == {start_key} and set(row["to"]) == {end_key}:
+                    start_value, end_value = row["from"][start_key], row["to"][end_key]
+                    if not isinstance(start_value, str) or not start_value.strip():
+                        continue
+                    if not isinstance(end_value, str) or not end_value.strip():
+                        continue
                     endpoint_labels = (from_label, to_label)
                     endpoints = (
-                        (from_label, row["from"][start_key]),
-                        (to_label, row["to"][end_key]),
+                        (from_label, start_value),
+                        (to_label, end_value),
                     )
                     break
         if endpoints is None:
@@ -154,6 +205,11 @@ def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
         rows = _load_json(filename)
         if not isinstance(rows, list):
             raise SeedValidationError(f"{filename} must contain a JSON list.")
+        for index, row in enumerate(rows, start=1):
+            if not isinstance(row, dict):
+                raise SeedValidationError(f"{filename} row {index} must be a JSON object.")
+            if not isinstance(row.get("name"), str) or not row["name"].strip():
+                raise SeedValidationError(f"{filename} row {index} needs a non-empty name.")
         nodes_by_label[label] = rows
 
     aliases_by_label = {
@@ -163,7 +219,7 @@ def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
     for label, mapping in aliases_by_label.items():
         if not isinstance(mapping, dict):
             raise SeedValidationError(f"aliases.json must contain a {label} mapping.")
-        expected_names = {row.get("name") for row in nodes_by_label[label]}
+        expected_names = {row["name"] for row in nodes_by_label[label]}
         if set(mapping) != expected_names:
             raise SeedValidationError(f"aliases.json {label} names must match the graph seed names exactly.")
         dataset_mapping = dataset_aliases[label]

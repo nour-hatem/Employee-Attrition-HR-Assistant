@@ -34,6 +34,34 @@ def test_seed_validation_rejects_relationships_with_missing_nodes():
         seed._validate_seed(nodes, relationships)
 
 
+def test_seed_validation_rejects_missing_schema_properties():
+    nodes, relationships = seed._build_seed_data()
+    nodes["TrainingProgram"][0].pop("synthetic")
+    with pytest.raises(SeedValidationError, match="missing synthetic"):
+        seed._validate_seed(nodes, relationships)
+
+
+def test_seed_validation_rejects_non_object_json_rows(monkeypatch):
+    load_json = seed._load_json
+
+    def load_with_bad_department(filename):
+        if filename == "departments.json":
+            return [None]
+        return load_json(filename)
+
+    monkeypatch.setattr(seed, "_load_json", load_with_bad_department)
+    with pytest.raises(SeedValidationError, match="departments.json row 1 must be a JSON object"):
+        seed._build_seed_data()
+
+
+def test_seed_validation_rejects_normalized_alias_collisions():
+    nodes, relationships = seed._build_seed_data()
+    designers = next(row for row in nodes["Department"] if row["name"] == "Designers")
+    designers["aliases"].append("  operations  ")
+    with pytest.raises(SeedValidationError, match="Normalized alias collision in Department"):
+        seed._validate_seed(nodes, relationships)
+
+
 def test_dataset_aliases_are_merged_by_graph_name(monkeypatch):
     load_json = seed._load_json
 

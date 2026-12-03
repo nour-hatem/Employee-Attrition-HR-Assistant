@@ -18,6 +18,31 @@ SCHEMA = {
         ),
         "RetentionStrategy": ("strategy_id", "name", "description", "synthetic"),
     },
+    "property_types": {
+        "Department": {"name": str, "aliases": (list, str)},
+        "JobRole": {"name": str, "aliases": (list, str), "synthetic": bool},
+        "Benefit": {"benefit_id": str, "name": str},
+        "TrainingProgram": {
+            "program_id": str,
+            "name": str,
+            "level": str,
+            "synthetic": bool,
+        },
+        "HRPolicy": {
+            "policy_id": str,
+            "title": str,
+            "source_file": str,
+            "section_heading": str,
+            "topics": (list, str),
+            "synthetic": bool,
+        },
+        "RetentionStrategy": {
+            "strategy_id": str,
+            "name": str,
+            "description": str,
+            "synthetic": bool,
+        },
+    },
     "relationships": (
         ("Department", "HAS_ROLE", "JobRole"),
         ("Department", "OFFERS", "Benefit"),
