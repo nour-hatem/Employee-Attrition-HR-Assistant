@@ -238,3 +238,68 @@ def test_validation_exception_is_mapped_without_escaping(monkeypatch):
     result = queries.query_hr_graph("training_for_department", BrokenParameters())
     assert result["success"] is False
     assert result["error"]["code"] == "invalid_parameters"
+
+
+def test_relationship_properties_are_exposed_only_for_property_bearing_results(monkeypatch):
+    records = []
+
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def run(self, *_args, **_kwargs):
+            return records
+
+    class FakeDriver:
+        def session(self, **_kwargs):
+            return FakeSession()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(queries, "get_driver", FakeDriver)
+
+    records[:] = [
+        {
+            "entity": "Synthetic Career Growth Support",
+            "relationship": "SUPPORTS",
+            "properties": {"policy_id": "RAG-37S-001", "title": "Health Insurance"},
+            "relationship_properties": {"basis": "inferred"},
+        }
+    ]
+    strategy_results = queries.query_hr_graph("policies_for_strategy", {"strategy": "Career Growth"})
+    assert strategy_results["data"]["results"][0]["relationship_properties"] == {"basis": "inferred"}
+
+    records[:] = [
+        {
+            "entity": "Health Insurance",
+            "relationship": "POLICY_DETAILS",
+            "properties": {"policy_id": "RAG-37S-001", "title": "Health Insurance"},
+            "relationship_properties": None,
+        },
+        {
+            "entity": "Synthetic Career Growth Support",
+            "relationship": "SUPPORTS",
+            "properties": {"name": "Synthetic Career Growth Support", "synthetic": True},
+            "relationship_properties": {"basis": "inferred"},
+        },
+    ]
+    details_results = queries.query_hr_graph("policy_details", {"policy_id": "RAG-37S-001"})
+    details = details_results["data"]["results"]
+    assert set(details[0]) == {"entity", "relationship", "properties"}
+    assert details[0]["properties"]["policy_id"] == "RAG-37S-001"
+    assert details[1]["relationship_properties"] == {"basis": "inferred"}
+
+    records[:] = [
+        {
+            "entity": "Junior Designer Training",
+            "relationship": "RECOMMENDS",
+            "properties": {"synthetic": True},
+            "relationship_properties": None,
+        }
+    ]
+    ordinary_results = queries.query_hr_graph("training_for_department", {"department": "Designers"})
+    assert set(ordinary_results["data"]["results"][0]) == {"entity", "relationship", "properties"}

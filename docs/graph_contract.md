@@ -34,7 +34,7 @@ An error has this shape:
 {"success": false, "data": null, "error": {"code": "...", "message": "..."}}
 ```
 
-Each result has exactly the keys `entity`, `relationship`, and `properties`. For an HRPolicy result, `properties` carries `policy_id`, `title`, `source_file`, and `section_heading` (along with its other stored properties). The graph owner's default is that the agent builds its tool description from `list_question_types()` so the registered parameter names and descriptions stay aligned.
+Each result has `entity`, `relationship`, and `properties`. Results for relationships with stored properties also include a top-level `relationship_properties` object; rows without relationship properties omit this key. For example, an HRPolicy-to-RetentionStrategy `SUPPORTS` result includes `"relationship_properties": {"basis": "inferred"}`. For an HRPolicy result, `properties` carries `policy_id`, `title`, `source_file`, and `section_heading` (along with its other stored properties). The graph owner's default is that the agent builds its tool description from `list_question_types()` so the registered parameter names and descriptions stay aligned.
 
 ### Registered questions
 
@@ -70,7 +70,7 @@ The graph owner's default cross-store key is the `policy_id` on a retrieved Chro
 
 Any policy the agent mentions must carry `policy_id`, `title`, `source_file`, and `section_heading` from an HRPolicy result. The graph owner's default is that the agent cites those returned fields and does not substitute a guessed source.
 
-The agent must describe `TrainingProgram` and `RetentionStrategy` results as synthetic sample data. An HRPolicy-to-RetentionStrategy `SUPPORTS` result with `basis` equal to `inferred` is an inferred graph association, not a statement from the handbook. Benefits are company-wide; they must not be presented as benefits unique to a department.
+The agent must describe `TrainingProgram` and `RetentionStrategy` results as synthetic sample data. When `relationship_properties.basis` is `inferred`, the agent must present the edge as an inferred association, not as a statement from the handbook. Benefits are company-wide; they must not be presented as benefits unique to a department.
 
 ## 3. For the ML owner
 

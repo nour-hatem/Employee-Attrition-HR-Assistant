@@ -71,10 +71,11 @@ QUESTION_REGISTRY = {
     },
     "policies_for_strategy": {
         "cypher": f"""
-            MATCH (p:HRPolicy)-[:SUPPORTS]->(s:RetentionStrategy)
+            MATCH (p:HRPolicy)-[r:SUPPORTS]->(s:RetentionStrategy)
             WHERE replace(toLower(trim(s.name)), '\\\\s+', ' ') = $strategy
                OR replace(toLower(trim(s.strategy_id)), '\\\\s+', ' ') = $strategy
-            RETURN p.title AS entity, 'SUPPORTS' AS relationship, properties(p) AS properties
+            RETURN p.title AS entity, 'SUPPORTS' AS relationship, properties(p) AS properties,
+                   CASE WHEN r.basis IS NULL THEN null ELSE {{basis: r.basis}} END AS relationship_properties
             ORDER BY entity
         """,
         "required_params": ("strategy",),
@@ -125,13 +126,16 @@ QUESTION_REGISTRY = {
     "policy_details": {
         "cypher": """
             MATCH (p:HRPolicy {policy_id: $policy_id})
-            RETURN p.title AS entity, 'POLICY_DETAILS' AS relationship, properties(p) AS properties
+            RETURN p.title AS entity, 'POLICY_DETAILS' AS relationship, properties(p) AS properties,
+                   null AS relationship_properties
             UNION ALL
             MATCH (b:Benefit)-[:DEFINED_IN]->(p:HRPolicy {policy_id: $policy_id})
-            RETURN b.name AS entity, 'DEFINED_IN' AS relationship, properties(b) AS properties
+            RETURN b.name AS entity, 'DEFINED_IN' AS relationship, properties(b) AS properties,
+                   null AS relationship_properties
             UNION ALL
-            MATCH (p:HRPolicy {policy_id: $policy_id})-[:SUPPORTS]->(s:RetentionStrategy)
-            RETURN s.name AS entity, 'SUPPORTS' AS relationship, properties(s) AS properties
+            MATCH (p:HRPolicy {policy_id: $policy_id})-[r:SUPPORTS]->(s:RetentionStrategy)
+            RETURN s.name AS entity, 'SUPPORTS' AS relationship, properties(s) AS properties,
+                   CASE WHEN r.basis IS NULL THEN null ELSE {basis: r.basis} END AS relationship_properties
         """,
         "required_params": ("policy_id",),
         "description": "Resolve a RAG policy ID to its graph policy, benefits, and inferred strategies.",
@@ -226,9 +230,16 @@ def query_hr_graph(question_type: str, parameters: dict | None = None) -> dict:
                     }
                 results.append(
                     {
-                        "entity": record["entity"],
-                        "relationship": record["relationship"],
-                        "properties": properties,
+                        **{
+                            "entity": record["entity"],
+                            "relationship": record["relationship"],
+                            "properties": properties,
+                        },
+                        **(
+                            {"relationship_properties": dict(record["relationship_properties"])}
+                            if record.get("relationship_properties") is not None
+                            else {}
+                        ),
                     }
                 )
         data = {"results": results}
