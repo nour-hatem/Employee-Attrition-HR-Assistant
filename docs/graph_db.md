@@ -31,14 +31,16 @@ graph LR
 
 | Label | Properties |
 |---|---|
-| `Department` | `name`, `aliases` |
-| `JobRole` | `name`, `aliases`, `synthetic` |
+| `Department` | `name`, `aliases`, `source` (`handbook` or `ml_dataset`) |
+| `JobRole` | `name`, `aliases`, `synthetic`, `source` (`handbook` or `ml_dataset`) |
 | `Benefit` | `benefit_id`, `name` |
 | `TrainingProgram` | `program_id`, `name`, `level`, `synthetic` |
 | `HRPolicy` | `policy_id`, `title`, `source_file`, `section_heading`, `topics`, `synthetic` |
 | `RetentionStrategy` | `strategy_id`, `name`, `description`, `synthetic` |
 
 Uniqueness constraints cover each node's stable identifier: department and role names, plus the IDs for benefits, training programs, policies, and retention strategies.
+
+`data/graph/ml_dataset_vocabulary.json` is a versioned snapshot of the distinct department values, job role values, and observed department/role pairs derived from `data/ml/WA_Fn-UseC_-HR-Employee-Attrition.csv`. Seeding reads this JSON snapshot, not the CSV. Dataset departments and roles remain separate nodes from similarly named handbook entities; aliases do not cross-map the two vocabularies.
 
 ## Question types
 
@@ -52,7 +54,7 @@ Call `query_hr_graph(question_type, parameters)` with one of the registered ques
 | `roles_in_department` | `department` | `Designers` → `Designer (L2)`, `Senior Designer (L3)`, … |
 | `policies_for_strategy` | `strategy` | `Synthetic Career Growth Support` → policy `RAG-37S-001` and other tagged policies |
 | `retention_resources_for_department` | `department` | `Support` → benefits, synthetic training, and synthetic strategies |
-| `policies_for_department` | `department` | `Designers` → career policy `RAG-37S-029` and company-wide benefit policies |
+| `policies_for_department` | `department` | `Designers` → career policy `RAG-37S-029` and company-wide benefit policies; a dataset department → company-wide benefit policies only |
 | `policy_details` | `policy_id` | `RAG-37S-001` → policy, `Health Insurance` benefit, and an inferred strategy |
 
 For example, `query_hr_graph("policy_details", {"policy_id": "RAG-37S-001"})` returns a `POLICY_DETAILS` record for “Health Insurance”, a `DEFINED_IN` benefit record, and a `SUPPORTS` strategy record when one is linked. A policy result includes its registry ID and source section fields.
@@ -77,9 +79,9 @@ The registry's `policy_id` (for example `RAG-37S-001`) is the join key between r
 ## Real and synthetic data boundary
 
 - HRPolicy rows and benefit names are loaded from the registry. Policy nodes use `synthetic=false`; benefit nodes are generated from registry sections tagged `benefits`.
-- Department names and job titles come from the handbook's department title files. The job titles were read from the `titles-for-*.md` source files on `origin/main`; the graph stores the titles, not their handbook descriptions.
+- Handbook departments and job titles come from the handbook's department title files; dataset departments, roles, and observed pairs come from the versioned CSV-derived snapshot. Each Department and JobRole has a `source` value identifying this origin.
 - Every department offers every registry benefit because benefits are company-wide in this model.
-- Training programs and retention strategies are sample graph fixtures, not handbook policies. They are marked `synthetic=true`.
+- Training programs and retention strategies are sample graph fixtures, not handbook policies. They are marked `synthetic=true`. Each dataset department has one clearly labeled synthetic training program, recommended by each of its dataset roles.
 - HRPolicy-to-RetentionStrategy `SUPPORTS` relationships exist only for policies tagged `retention_related`. Their `basis` is `inferred`; this mapping is a graph sample, not an explicit handbook claim.
 - `GOVERNED_BY` links use the registry source filename for department-specific title policies. Company-wide career sections from `making-a-career.md` are not assigned to a department.
 - Natural aliases are maintained in `data/graph/aliases.json`. Dataset aliases are pending the ML owner.
@@ -92,7 +94,7 @@ Start the Neo4j container and run:
 python -m pytest -q tests/graph
 ```
 
-Integration tests seed the graph, check stable counts and aliases, and run every question through `src.agent.tools`. They skip if Neo4j is unreachable. Test outcomes are written without query values or personal data to `logs/graph_tests.log` using the application's logger.
+Integration tests seed the graph, check stable counts and aliases, and exercise all registered graph questions with the dataset vocabulary. The agent-wrapper import test xfails while the upstream `src.ml.predict` module is absent. Integration tests skip if Neo4j is unreachable. Test outcomes are written without query values or personal data to `logs/graph_tests.log` using the application's logger.
 
 ## Manual CLI
 

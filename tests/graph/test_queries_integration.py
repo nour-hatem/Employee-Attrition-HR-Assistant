@@ -36,15 +36,21 @@ def test_seed_is_idempotent_and_counts_are_stable(graph_driver, seeded_graph):
     second = seed_database(graph_driver)
     assert second == seeded_graph
     assert second["nodes"] == {
-        "Department": 5,
-        "JobRole": 24,
+        "Department": 8,
+        "JobRole": 33,
         "Benefit": 24,
-        "TrainingProgram": 5,
+        "TrainingProgram": 8,
         "HRPolicy": 36,
         "RetentionStrategy": 2,
     }
-    assert second["relationships"]["OFFERS"] == 120
-    assert second["relationships"]["DEFINED_IN"] == 24
+    assert second["relationships"] == {
+        "HAS_ROLE": 35,
+        "OFFERS": 192,
+        "GOVERNED_BY": 8,
+        "RECOMMENDS": 35,
+        "SUPPORTS": 36,
+        "DEFINED_IN": 24,
+    }
 
 
 def test_failed_reset_reseed_rolls_back_existing_graph(graph_driver, seeded_graph, monkeypatch):
@@ -134,6 +140,72 @@ def test_training_and_benefit_queries_keep_existing_result_shape(seeded_graph):
     benefits = _query("benefits_for_department", department="Ops")
     assert training and benefits
     assert all(set(row) == {"entity", "relationship", "properties"} for row in training + benefits)
+
+
+def test_ml_dataset_vocabulary_supports_every_question_type(seeded_graph):
+    examples = {
+        "training_for_department": {"department": "Research & Development"},
+        "training_for_role": {"job_role": "Manager"},
+        "benefits_for_department": {"department": "Sales"},
+        "roles_in_department": {"department": "Human Resources"},
+        "policies_for_strategy": {"strategy": "Synthetic Career Growth Support"},
+        "retention_resources_for_department": {"department": "Human Resources"},
+        "policies_for_department": {"department": "Sales"},
+        "policy_details": {"policy_id": "RAG-37S-001"},
+    }
+    assert set(examples) == set(list_question_types())
+    for question_type, parameters in examples.items():
+        records = _query(question_type, **parameters)
+        assert records, question_type
+
+    role_records = _query("roles_in_department", department="Research & Development")
+    assert {record["properties"]["source"] for record in role_records} == {"ml_dataset"}
+    assert {record["entity"] for record in role_records} == {
+        "Healthcare Representative",
+        "Laboratory Technician",
+        "Manager",
+        "Manufacturing Director",
+        "Research Director",
+        "Research Scientist",
+    }
+    vocabulary = seed_module._load_ml_dataset_vocabulary()
+    handbook_benefits = {
+        record["entity"] for record in _query("benefits_for_department", department="Designers")
+    }
+    for department in vocabulary["departments"]:
+        dataset_benefits = {
+            record["entity"] for record in _query("benefits_for_department", department=department)
+        }
+        assert dataset_benefits == handbook_benefits
+        policy_records = _query("policies_for_department", department=department)
+        assert all(record["relationship"] == "DEFINED_IN" for record in policy_records)
+        assert {record["properties"]["policy_id"] for record in policy_records} == {
+            f"RAG-37S-{index:03d}" for index in range(1, 25)
+        }
+
+
+def test_dataset_department_roles_and_synthetic_training_are_shared_by_pairs(seeded_graph, graph_driver):
+    with graph_driver.session(database=config.NEO4J_DATABASE) as session:
+        manager_nodes = session.run(
+            "MATCH (j:JobRole {name: $name, source: $source}) RETURN count(j) AS count",
+            name="Manager",
+            source="ml_dataset",
+        ).single()["count"]
+        manager_departments = session.run(
+            "MATCH (d:Department)-[:HAS_ROLE]->(j:JobRole {name: $name, source: $source}) "
+            "RETURN count(d) AS count",
+            name="Manager",
+            source="ml_dataset",
+        ).single()["count"]
+        dataset_training = session.run(
+            "MATCH (t:TrainingProgram) WHERE t.program_id STARTS WITH $prefix "
+            "RETURN count(t) AS count, sum(CASE WHEN t.synthetic THEN 1 ELSE 0 END) AS synthetic",
+            prefix="synthetic-training:ml-dataset:",
+        ).single()
+    assert manager_nodes == 1
+    assert manager_departments == 3
+    assert dataset_training["count"] == 3
+    assert dataset_training["synthetic"] == 3
 
 
 def test_alias_matching_is_case_insensitive_and_whitespace_normalized(seeded_graph):

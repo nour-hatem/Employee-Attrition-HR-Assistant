@@ -1,10 +1,22 @@
 {
   "departments": {
-    "Designers": ["Design"],
-    "Ops": ["Operations"],
-    "Programmers": ["Programming", "Developers"],
+    "Designers": [
+      "Design"
+    ],
+    "Ops": [
+      "Operations"
+    ],
+    "Programmers": [
+      "Programming",
+      "Developers"
+    ],
     "QA": [],
-    "Customer Support": ["Support"]
+    "Customer Support": [
+      "Support"
+    ],
+    "Human Resources": [],
+    "Research & Development": [],
+    "Sales": []
   },
   "job_roles": {
     "Designer (L2)": [],
@@ -17,7 +29,10 @@
     "Lead SRE (L4)": [],
     "Principal SRE (L5)": [],
     "Junior Programmer (L1)": [],
-    "Programmer (L2)": ["Developer", "Developers"],
+    "Programmer (L2)": [
+      "Developer",
+      "Developers"
+    ],
     "Senior Programmer (L3)": [],
     "Lead Programmer (L4)": [],
     "Principal Programmer (L5)": [],
@@ -30,7 +45,16 @@
     "Principal Customer Support Rep (L5)": [],
     "Customer Support Manager (M1)": [],
     "Senior Customer Support Manager (M2)": [],
-    "Head of Customer Support (M3)": []
+    "Head of Customer Support (M3)": [],
+    "Healthcare Representative": [],
+    "Human Resources": [],
+    "Laboratory Technician": [],
+    "Manager": [],
+    "Manufacturing Director": [],
+    "Research Director": [],
+    "Research Scientist": [],
+    "Sales Executive": [],
+    "Sales Representative": []
   },
   "dataset_aliases_pending_ml_owner": {
     "Department": {},

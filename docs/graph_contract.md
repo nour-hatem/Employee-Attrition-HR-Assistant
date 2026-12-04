@@ -74,23 +74,27 @@ The agent must describe `TrainingProgram` and `RetentionStrategy` results as syn
 
 ## 3. For the ML owner
 
-The graph owner's current department vocabulary is:
+The graph owner's default vocabulary, exactly as stored, is grouped by source:
 
-- `Designers`
-- `Ops`
-- `Programmers`
-- `QA`
-- `Customer Support`
+| Source | Department names |
+|---|---|
+| `handbook` | `Designers`, `Ops`, `Programmers`, `QA`, `Customer Support` |
+| `ml_dataset` | `Human Resources`, `Research & Development`, `Sales` |
 
-The graph owner's current role vocabulary, exactly as stored, is:
+| Source | Department | Job role names |
+|---|---|---|
+| `handbook` | Designers | `Designer (L2)`, `Senior Designer (L3)`, `Lead Designer (L4)`, `Principal Designer (L5)` |
+| `handbook` | Ops | `Junior SRE (L1)`, `SRE (L2)`, `Senior SRE (L3)`, `Lead SRE (L4)`, `Principal SRE (L5)` |
+| `handbook` | Programmers | `Junior Programmer (L1)`, `Programmer (L2)`, `Senior Programmer (L3)`, `Lead Programmer (L4)`, `Principal Programmer (L5)` |
+| `handbook` | QA | `Senior QA Tester (L3)`, `Lead QA Tester (L4)` |
+| `handbook` | Customer Support | `Junior Customer Support Rep (L1)`, `Customer Support Rep (L2)`, `Senior Customer Support Rep (L3)`, `Lead Customer Support Rep (L4)`, `Principal Customer Support Rep (L5)`, `Customer Support Manager (M1)`, `Senior Customer Support Manager (M2)`, `Head of Customer Support (M3)` |
+| `ml_dataset` | Human Resources | `Human Resources`, `Manager` |
+| `ml_dataset` | Research & Development | `Healthcare Representative`, `Laboratory Technician`, `Manager`, `Manufacturing Director`, `Research Director`, `Research Scientist` |
+| `ml_dataset` | Sales | `Manager`, `Sales Executive`, `Sales Representative` |
 
-- Designer roles: `Designer (L2)`, `Senior Designer (L3)`, `Lead Designer (L4)`, `Principal Designer (L5)`
-- Ops roles: `Junior SRE (L1)`, `SRE (L2)`, `Senior SRE (L3)`, `Lead SRE (L4)`, `Principal SRE (L5)`
-- Programmer roles: `Junior Programmer (L1)`, `Programmer (L2)`, `Senior Programmer (L3)`, `Lead Programmer (L4)`, `Principal Programmer (L5)`
-- QA roles: `Senior QA Tester (L3)`, `Lead QA Tester (L4)`
-- Customer Support roles: `Junior Customer Support Rep (L1)`, `Customer Support Rep (L2)`, `Senior Customer Support Rep (L3)`, `Lead Customer Support Rep (L4)`, `Principal Customer Support Rep (L5)`, `Customer Support Manager (M1)`, `Senior Customer Support Manager (M2)`, `Head of Customer Support (M3)`
+The dataset vocabulary is a versioned snapshot derived from the ML CSV. `Manager` is one `JobRole` node linked to all three dataset departments. Dataset departments have company-wide benefit relationships and synthetic sample training programs; they have no `GOVERNED_BY` links. Accordingly, `policies_for_department` for a dataset department returns only the company-wide benefit policies.
 
-The graph owner's default is to keep model and dataset values unchanged. If dataset department or role values differ, the ML owner supplies a table mapping each dataset value to one of the graph names above; the graph owner records approved mappings under `dataset_aliases_pending_ml_owner` in `data/graph/aliases.json`. Its exact shape is a graph label mapped to canonical graph names, each mapped to a list of dataset values:
+The graph owner's default is to keep model and dataset values unchanged and not cross-map dataset values to handbook names. If the ML owner later requests additional dataset aliases, the graph owner records them under `dataset_aliases_pending_ml_owner` in `data/graph/aliases.json`. Its exact shape is a graph label mapped to canonical graph names, each mapped to a list of dataset values:
 
 ```json
 {
@@ -114,7 +118,7 @@ The graph owner asks the ML owner to provide the exact department and job-role c
 | Dataset-to-graph alias mapping | ML owner supplies the value table; graph owner records it | Pending ML values | Keep `dataset_aliases_pending_ml_owner` empty; accept only current graph names and natural aliases. |
 | Which component extracts department and role from user input | Agent owner | Pending confirmation | Agent layer extracts `department` or `job_role` and passes it as free text; graph performs matching only. |
 | Risk band format | ML owner | Pending ML contract | No risk band is accepted or stored by the graph. Do not infer a band from the model score. |
-| Exact department and job-role column values | ML owner | Requested | Use the graph vocabulary above until the ML owner supplies the values. |
+| Exact department and job-role column values | Graph owner | Recorded from the ML CSV snapshot | Use the source-grouped vocabulary above; do not map dataset names onto handbook nodes. |
 | Final model feature key names | ML owner | Requested | Keep feature names outside the graph contract; graph tool parameters remain the registered names above. |
 
 ## 5. Policy ID rules

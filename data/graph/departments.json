@@ -1,7 +1,22 @@
 [
-  {"name": "Designers"},
-  {"name": "Ops"},
-  {"name": "Programmers"},
-  {"name": "QA"},
-  {"name": "Customer Support"}
+  {
+    "name": "Designers",
+    "source": "handbook"
+  },
+  {
+    "name": "Ops",
+    "source": "handbook"
+  },
+  {
+    "name": "Programmers",
+    "source": "handbook"
+  },
+  {
+    "name": "QA",
+    "source": "handbook"
+  },
+  {
+    "name": "Customer Support",
+    "source": "handbook"
+  }
 ]

@@ -14,6 +14,7 @@ from src.utils import config
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT_DIR / "data" / "graph"
 REGISTRY_PATH = ROOT_DIR / "docs" / "rag-policy-sections.json"
+ML_DATASET_VOCABULARY = "ml_dataset_vocabulary.json"
 POLICY_ID_PATTERN = re.compile(r"^RAG-37S-\d{3}$")
 UNIQUE_KEYS = {label: key for label, key in SCHEMA["constraints"]}
 NODE_FILES = {
@@ -82,6 +83,63 @@ def _load_json(filename: str):
         raise SeedValidationError(f"Could not read graph seed file {filename}: {exc}") from exc
 
 
+def _load_ml_dataset_vocabulary() -> dict:
+    """Load the versioned department and role snapshot derived from the ML CSV."""
+    vocabulary = _load_json(ML_DATASET_VOCABULARY)
+    expected_keys = {
+        "schema_version",
+        "source_file",
+        "departments",
+        "job_roles",
+        "department_job_role_pairs",
+    }
+    if not isinstance(vocabulary, dict) or set(vocabulary) != expected_keys:
+        raise SeedValidationError(
+            f"{ML_DATASET_VOCABULARY} must contain exactly the version, source, departments, job_roles, and department_job_role_pairs fields."
+        )
+    if type(vocabulary["schema_version"]) is not int or vocabulary["schema_version"] != 1:
+        raise SeedValidationError(f"{ML_DATASET_VOCABULARY} has an unsupported schema_version.")
+    if not isinstance(vocabulary["source_file"], str) or not vocabulary["source_file"].strip():
+        raise SeedValidationError(f"{ML_DATASET_VOCABULARY} needs a non-empty source_file.")
+
+    value_sets = {}
+    for key in ("departments", "job_roles"):
+        values = vocabulary[key]
+        if (
+            not isinstance(values, list)
+            or any(not isinstance(value, str) or not value.strip() for value in values)
+            or len(values) != len(set(values))
+        ):
+            raise SeedValidationError(f"{ML_DATASET_VOCABULARY} {key} must be unique non-empty strings.")
+        value_sets[key] = set(values)
+
+    pairs = vocabulary["department_job_role_pairs"]
+    if not isinstance(pairs, list):
+        raise SeedValidationError(f"{ML_DATASET_VOCABULARY} department_job_role_pairs must be a list.")
+    seen_pairs = set()
+    for index, pair in enumerate(pairs, start=1):
+        if (
+            not isinstance(pair, dict)
+            or set(pair) != {"department", "job_role"}
+            or not isinstance(pair.get("department"), str)
+            or not isinstance(pair.get("job_role"), str)
+            or pair.get("department") not in value_sets["departments"]
+            or pair.get("job_role") not in value_sets["job_roles"]
+        ):
+            raise SeedValidationError(
+                f"{ML_DATASET_VOCABULARY} pair {index} must reference a listed department and job role."
+            )
+        identity = (pair["department"], pair["job_role"])
+        if identity in seen_pairs:
+            raise SeedValidationError(f"{ML_DATASET_VOCABULARY} contains a duplicate department/job role pair.")
+        seen_pairs.add(identity)
+    if not seen_pairs or {department for department, _ in seen_pairs} != value_sets["departments"] or {
+        role for _, role in seen_pairs
+    } != value_sets["job_roles"]:
+        raise SeedValidationError(f"{ML_DATASET_VOCABULARY} pairs must cover every listed department and job role.")
+    return vocabulary
+
+
 def _identity(label: str, row: dict) -> tuple[str, str]:
     key = UNIQUE_KEYS[label]
     if key not in row or not isinstance(row[key], str) or not row[key].strip():
@@ -130,6 +188,10 @@ def _validate_seed(nodes_by_label: dict, relationships: list[dict]) -> None:
                     raise SeedValidationError(
                         f"{label} row {index} property '{property_name}' has an invalid type or value."
                     )
+            if label in {"Department", "JobRole"} and row["source"] not in {"handbook", "ml_dataset"}:
+                raise SeedValidationError(
+                    f"{label} row {index} property 'source' must be 'handbook' or 'ml_dataset'."
+                )
             identity = _identity(label, row)
             if identity in identities:
                 raise SeedValidationError(f"Duplicate {label} seed identity: {identity[1]}.")
@@ -188,6 +250,7 @@ def _validate_seed(nodes_by_label: dict, relationships: list[dict]) -> None:
 def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
     """Build all graph rows, deriving policies and benefits from the registry."""
     policy_rows = load_registry()
+    ml_vocabulary = _load_ml_dataset_vocabulary()
     aliases = _load_json("aliases.json")
     if not isinstance(aliases, dict):
         raise SeedValidationError("aliases.json must contain an object.")
@@ -211,6 +274,28 @@ def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
             if not isinstance(row.get("name"), str) or not row["name"].strip():
                 raise SeedValidationError(f"{filename} row {index} needs a non-empty name.")
         nodes_by_label[label] = rows
+
+    nodes_by_label["Department"].extend(
+        {"name": name, "source": "ml_dataset"}
+        for name in ml_vocabulary["departments"]
+    )
+    nodes_by_label["JobRole"].extend(
+        {"name": name, "source": "ml_dataset", "synthetic": False}
+        for name in ml_vocabulary["job_roles"]
+    )
+    dataset_program_ids = {}
+    for department in ml_vocabulary["departments"]:
+        slug = re.sub(r"[^a-z0-9]+", "-", department.lower()).strip("-")
+        program_id = f"synthetic-training:ml-dataset:{slug}"
+        dataset_program_ids[department] = program_id
+        nodes_by_label["TrainingProgram"].append(
+            {
+                "program_id": program_id,
+                "name": f"Synthetic ML Dataset Training — {department}",
+                "level": "sample",
+                "synthetic": True,
+            }
+        )
 
     aliases_by_label = {
         "Department": aliases.get("departments"),
@@ -267,6 +352,21 @@ def _build_seed_data() -> tuple[dict[str, list[dict]], list[dict]]:
     for relationship in relationships:
         if isinstance(relationship, dict):
             relationship.setdefault("properties", {})
+    for pair in ml_vocabulary["department_job_role_pairs"]:
+        relationships.extend(
+            (
+                {
+                    "type": "HAS_ROLE",
+                    "from": {"name": pair["department"]},
+                    "to": {"name": pair["job_role"]},
+                },
+                {
+                    "type": "RECOMMENDS",
+                    "from": {"name": pair["job_role"]},
+                    "to": {"program_id": dataset_program_ids[pair["department"]]},
+                },
+            )
+        )
     for department in nodes_by_label["Department"]:
         for policy in policy_rows:
             source_name = Path(policy["source_file"]).name

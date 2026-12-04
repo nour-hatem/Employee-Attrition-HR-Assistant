@@ -4,8 +4,8 @@ from src.utils import config
 
 SCHEMA = {
     "nodes": {
-        "Department": ("name", "aliases"),
-        "JobRole": ("name", "aliases", "synthetic"),
+        "Department": ("name", "aliases", "source"),
+        "JobRole": ("name", "aliases", "synthetic", "source"),
         "Benefit": ("benefit_id", "name"),
         "TrainingProgram": ("program_id", "name", "level", "synthetic"),
         "HRPolicy": (
@@ -19,8 +19,8 @@ SCHEMA = {
         "RetentionStrategy": ("strategy_id", "name", "description", "synthetic"),
     },
     "property_types": {
-        "Department": {"name": str, "aliases": (list, str)},
-        "JobRole": {"name": str, "aliases": (list, str), "synthetic": bool},
+        "Department": {"name": str, "aliases": (list, str), "source": str},
+        "JobRole": {"name": str, "aliases": (list, str), "synthetic": bool, "source": str},
         "Benefit": {"benefit_id": str, "name": str},
         "TrainingProgram": {
             "program_id": str,

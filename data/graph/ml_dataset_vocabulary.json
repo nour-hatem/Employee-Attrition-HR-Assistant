@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "source_file": "data/ml/WA_Fn-UseC_-HR-Employee-Attrition.csv",
+  "departments": [
+    "Human Resources",
+    "Research & Development",
+    "Sales"
+  ],
+  "job_roles": [
+    "Healthcare Representative",
+    "Human Resources",
+    "Laboratory Technician",
+    "Manager",
+    "Manufacturing Director",
+    "Research Director",
+    "Research Scientist",
+    "Sales Executive",
+    "Sales Representative"
+  ],
+  "department_job_role_pairs": [
+    {
+      "department": "Human Resources",
+      "job_role": "Human Resources"
+    },
+    {
+      "department": "Human Resources",
+      "job_role": "Manager"
+    },
+    {
+      "department": "Research & Development",
+      "job_role": "Healthcare Representative"
+    },
+    {
+      "department": "Research & Development",
+      "job_role": "Laboratory Technician"
+    },
+    {
+      "department": "Research & Development",
+      "job_role": "Manager"
+    },
+    {
+      "department": "Research & Development",
+      "job_role": "Manufacturing Director"
+    },
+    {
+      "department": "Research & Development",
+      "job_role": "Research Director"
+    },
+    {
+      "department": "Research & Development",
+      "job_role": "Research Scientist"
+    },
+    {
+      "department": "Sales",
+      "job_role": "Manager"
+    },
+    {
+      "department": "Sales",
+      "job_role": "Sales Executive"
+    },
+    {
+      "department": "Sales",
+      "job_role": "Sales Representative"
+    }
+  ]
+}

@@ -82,6 +82,86 @@ def test_dataset_aliases_are_merged_by_graph_name(monkeypatch):
     assert "Dataset programmer" in roles["Programmer (L2)"]["aliases"]
 
 
+def test_ml_dataset_snapshot_builds_distinct_source_tagged_nodes_and_pairs():
+    vocabulary = seed._load_ml_dataset_vocabulary()
+    nodes, relationships = seed._build_seed_data()
+
+    assert vocabulary["schema_version"] == 1
+    assert len(vocabulary["departments"]) == 3
+    assert len(vocabulary["job_roles"]) == 9
+    dataset_departments = [row for row in nodes["Department"] if row["source"] == "ml_dataset"]
+    dataset_roles = [row for row in nodes["JobRole"] if row["source"] == "ml_dataset"]
+    assert all(row["source"] == "handbook" for row in nodes["Department"] if row not in dataset_departments)
+    assert all(row["source"] == "handbook" for row in nodes["JobRole"] if row not in dataset_roles)
+    assert {row["name"] for row in dataset_departments} == set(vocabulary["departments"])
+    assert {row["name"] for row in dataset_roles} == set(vocabulary["job_roles"])
+    assert len(dataset_departments) == 3
+    assert len(dataset_roles) == 9
+
+    dataset_pairs = {
+        (row["from"]["name"], row["to"]["name"])
+        for row in relationships
+        if row["type"] == "HAS_ROLE"
+        and row["from"]["name"] in vocabulary["departments"]
+    }
+    expected_pairs = {
+        (pair["department"], pair["job_role"])
+        for pair in vocabulary["department_job_role_pairs"]
+    }
+    assert dataset_pairs == expected_pairs
+    dataset_programs = [
+        row for row in nodes["TrainingProgram"]
+        if row["program_id"].startswith("synthetic-training:ml-dataset:")
+    ]
+    assert len(dataset_programs) == 3
+    assert all(row["synthetic"] and row["name"].startswith("Synthetic ML Dataset Training") for row in dataset_programs)
+    program_by_department = {
+        row["name"].split(" — ", 1)[1]: row["program_id"]
+        for row in dataset_programs
+    }
+    dataset_recommends = {
+        (row["from"]["name"], row["to"]["program_id"])
+        for row in relationships
+        if row["type"] == "RECOMMENDS"
+        and row["to"].get("program_id", "").startswith("synthetic-training:ml-dataset:")
+    }
+    expected_recommends = {
+        (pair["job_role"], program_by_department[pair["department"]])
+        for pair in vocabulary["department_job_role_pairs"]
+    }
+    assert dataset_recommends == expected_recommends
+    assert not any(
+        row["type"] == "GOVERNED_BY" and row["from"]["name"] in vocabulary["departments"]
+        for row in relationships
+    )
+    aliases = seed._load_json("aliases.json")
+    assert aliases["dataset_aliases_pending_ml_owner"] == {"Department": {}, "JobRole": {}}
+    assert all(aliases["departments"][name] == [] for name in vocabulary["departments"])
+    assert all(aliases["job_roles"][name] == [] for name in vocabulary["job_roles"])
+
+
+@pytest.mark.parametrize("label", ["Department", "JobRole"])
+def test_seed_validation_rejects_unknown_source(label):
+    nodes, relationships = seed._build_seed_data()
+    nodes[label][0]["source"] = "unknown"
+    with pytest.raises(SeedValidationError, match="source.*handbook.*ml_dataset"):
+        seed._validate_seed(nodes, relationships)
+
+
+def test_ml_dataset_vocabulary_validation_rejects_duplicate_pairs(monkeypatch):
+    load_json = seed._load_json
+
+    def load_with_duplicate_pair(filename):
+        data = load_json(filename)
+        if filename == seed.ML_DATASET_VOCABULARY:
+            data["department_job_role_pairs"].append(data["department_job_role_pairs"][0])
+        return data
+
+    monkeypatch.setattr(seed, "_load_json", load_with_duplicate_pair)
+    with pytest.raises(SeedValidationError, match="duplicate department/job role pair"):
+        seed._build_seed_data()
+
+
 def test_unknown_question_type_returns_error():
     result = queries.query_hr_graph("delete_everything", {})
     assert result["success"] is False

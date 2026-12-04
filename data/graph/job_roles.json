@@ -1,98 +1,122 @@
 [
   {
     "name": "Designer (L2)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Senior Designer (L3)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Lead Designer (L4)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Principal Designer (L5)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Junior SRE (L1)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "SRE (L2)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Senior SRE (L3)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Lead SRE (L4)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Principal SRE (L5)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Junior Programmer (L1)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Programmer (L2)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Senior Programmer (L3)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Lead Programmer (L4)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Principal Programmer (L5)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Senior QA Tester (L3)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Lead QA Tester (L4)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Junior Customer Support Rep (L1)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Customer Support Rep (L2)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Senior Customer Support Rep (L3)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Lead Customer Support Rep (L4)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Principal Customer Support Rep (L5)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Customer Support Manager (M1)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Senior Customer Support Manager (M2)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   },
   {
     "name": "Head of Customer Support (M3)",
-    "synthetic": false
+    "synthetic": false,
+    "source": "handbook"
   }
 ]
