@@ -6,7 +6,6 @@ import pytest
 
 from src.agent.tools import (
     ask_user,
-    get_available_tools,
     graph_search,
     ml_prediction,
     run_graph_search,
@@ -122,7 +121,7 @@ def test_graph_search_adapter_handles_exception():
     }
 
 
-def test_graph_search_adapter_handles_graph_unavailable():
+def test_graph_search_adapter_handles_connection_exception_as_tool_error():
     with patch(
         "src.agent.tools.query_hr_graph",
         side_effect=GraphConnectionError("neo4j down"),
@@ -132,7 +131,7 @@ def test_graph_search_adapter_handles_graph_unavailable():
     assert result == {
         "success": False,
         "data": None,
-        "error": {"code": "graph_unavailable", "message": "The graph is unavailable."},
+        "error": {"code": "tool_error", "message": "Graph search failed."},
     }
 
 
@@ -177,26 +176,6 @@ def test_registered_tool_input_schemas():
     assert set(vector_search.args.keys()) == {"query", "k"}
     assert set(graph_search.args.keys()) == {"question_type", "parameters"}
     assert set(ask_user.args.keys()) == {"question", "missing_fields"}
-
-
-def test_get_available_tools_iteration_gating():
-    assert [t.name for t in get_available_tools(0)] == [
-        "ml_prediction",
-        "vector_search",
-        "graph_search",
-        "ask_user",
-    ]
-    assert [t.name for t in get_available_tools(3)] == [
-        "ml_prediction",
-        "vector_search",
-        "graph_search",
-        "ask_user",
-    ]
-    assert [t.name for t in get_available_tools(4)] == [
-        "ml_prediction",
-        "vector_search",
-        "graph_search",
-    ]
 
 
 def test_graph_search_description_lists_all_question_types():

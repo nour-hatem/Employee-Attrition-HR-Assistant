@@ -33,7 +33,7 @@ This branch adds a lazy-loading ML prediction wrapper (`src/ml/predict.py`), thr
 - `ml_prediction` takes no arguments because employee features come from application state; direct invocation returns `tool_error` (`"Employee features come from the application state."`), and the Action node will call `run_ml_prediction`.
 - `ask_user` executes no backend action and only returns `{"success": True, "data": {"question": question, "missing_fields": missing_fields}, "error": None}`; pausing happens later in `pause_for_user`.
 - `run_ml_prediction`, `run_vector_search`, and `run_graph_search` retain the exact behavior of the earlier adapters.
-- `tools`, `tools_by_name`, `MAX_ITERATIONS = 5`, and `get_available_tools(action_iteration)` are exported; `get_available_tools` excludes `ask_user` when `action_iteration >= 4`.
+- `tools` and `tools_by_name` in `src/agent/tools.py` hold the four registered `@tool` functions.
 - `query_hr_graph` remains imported in `src/agent/tools.py` because `tests/graph/test_queries_integration.py` imports it from there.
 
 ## 5. `predict.py` vs `predictor.py` and Existing Return Shapes
@@ -48,7 +48,7 @@ This branch adds a lazy-loading ML prediction wrapper (`src/ml/predict.py`), thr
 ## 6. Tests
 
 - **File**: `tests/test_agent_tools.py` (15 tests).
-- **Coverage**: `predict_attrition` parity with `predictor.predict_employee`, `missing_features` validation, internal/mocked exception handling for `run_*` adapters and `GraphConnectionError`, conditional live Chroma (`test_vector_search_live_chroma`) and Neo4j (`test_graph_search_live_neo4j`) checks, and 6 tool-registration tests (names/descriptions, schemas, `get_available_tools` gating, all 8 `list_question_types()` keys in `graph_search`, `ask_user`, direct `ml_prediction`).
+- **Coverage**: `predict_attrition` parity with `predictor.predict_employee`, `missing_features` validation, internal/mocked exception handling for `run_*` adapters, conditional live Chroma (`test_vector_search_live_chroma`) and Neo4j (`test_graph_search_live_neo4j`) checks, and tool-registration tests (names/descriptions in `tools` and `tools_by_name`, schemas, all 8 `list_question_types()` keys in `graph_search`, `ask_user`, direct `ml_prediction`).
 - **Command**: `python -m pytest -q` (and `python -m pytest tests/test_agent_tools.py -q`).
 - **Pytest summary**: `75 passed in 11.91s` (full suite); `15 passed in 4.07s` (`tests/test_agent_tools.py`). Ollama and interrupt smoke tests were not run.
 

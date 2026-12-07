@@ -1,13 +1,33 @@
-"""Shared LangGraph state."""
-from typing import Any, TypedDict
+"""Shared LangGraph state definition and initial state helper."""
+from __future__ import annotations
+
+import operator
+from typing import Annotated, TypedDict
+
+from langchain_core.messages import AnyMessage, HumanMessage
+from langgraph.graph import add_messages
+
+MAX_ITERATIONS = 5
 
 
-class AgentState(TypedDict, total=False):
-    messages: list[Any]
-    employee_id: str | None
-    prediction_result: dict | None
-    retrieved_documents: list[dict]
-    graph_results: list[dict]
-    tool_results: list[dict]
+class AgentState(TypedDict):
+    messages: Annotated[list[AnyMessage], add_messages]
+    tool_results: Annotated[list[dict], operator.add]
     iteration_count: int
-    final_answer: str | None
+    employee_features: dict
+    final_answer: str
+    awaiting_user: bool
+
+
+def create_initial_state(
+    question: str, employee_features: dict | None = None
+) -> AgentState:
+    """Return an initial AgentState for a new user question."""
+    return {
+        "messages": [HumanMessage(content=question)],
+        "tool_results": [],
+        "iteration_count": 0,
+        "employee_features": dict(employee_features or {}),
+        "final_answer": "",
+        "awaiting_user": False,
+    }
