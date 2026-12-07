@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from src.ml import predictor
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ML_APP_PATH = PROJECT_ROOT / "src" / "ml" / "attrition-api" / "app.py"
 
 SAMPLE_EMPLOYEE_HIGH_RISK = {

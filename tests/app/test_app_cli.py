@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage
 from src.agent.graph import build_graph
 from src.agent.nodes import RESPONSIBLE_USE_NOTE, SAMPLE_DATA_NOTE
 from src.app import cli
-from tests.test_agent_tools import SYNTHETIC_EMPLOYEE
+from tests.agent.test_agent_tools import SYNTHETIC_EMPLOYEE
 
 
 def test_cli_direct_answer(monkeypatch, capsys):

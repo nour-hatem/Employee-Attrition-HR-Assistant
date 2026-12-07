@@ -20,7 +20,7 @@ from src.graph_db.queries import list_question_types
 from src.ml import predictor
 from src.ml.predict import predict_attrition
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 SYNTHETIC_EMPLOYEE = {
     "Age": 41,

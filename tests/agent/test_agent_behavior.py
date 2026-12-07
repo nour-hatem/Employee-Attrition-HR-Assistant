@@ -3,7 +3,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from src.agent.graph import build_graph
 from src.agent.state import create_initial_state
-from tests.test_agent_tools import SYNTHETIC_EMPLOYEE
+from tests.agent.test_agent_tools import SYNTHETIC_EMPLOYEE
 
 
 def test_missing_features_pause_and_continuation():

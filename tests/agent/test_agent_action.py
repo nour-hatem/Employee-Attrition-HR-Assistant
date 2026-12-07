@@ -9,9 +9,9 @@ from langchain_core.messages import AIMessage, ToolMessage
 from src.agent.graph import build_graph
 from src.agent.state import create_initial_state
 from src.agent.tools import graph_search, run_ml_prediction, vector_search
-from tests.test_agent_tools import SYNTHETIC_EMPLOYEE
+from tests.agent.test_agent_tools import SYNTHETIC_EMPLOYEE
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_run_ml_prediction_complete_and_empty_features():

@@ -10,7 +10,7 @@ from src.agent.nodes import (
     generation_node,
 )
 from src.agent.state import MAX_ITERATIONS, create_initial_state
-from tests.test_agent_tools import SYNTHETIC_EMPLOYEE
+from tests.agent.test_agent_tools import SYNTHETIC_EMPLOYEE
 
 
 class _FakeLLM:
