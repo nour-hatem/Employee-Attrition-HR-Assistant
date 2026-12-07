@@ -7,7 +7,9 @@ from typing import Annotated, TypedDict
 from langchain_core.messages import AnyMessage, HumanMessage
 from langgraph.graph import add_messages
 
-MAX_ITERATIONS = 5
+from src.utils.config import MAX_AGENT_ITERATIONS
+
+MAX_ITERATIONS = MAX_AGENT_ITERATIONS
 
 
 class AgentState(TypedDict):

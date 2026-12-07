@@ -146,3 +146,35 @@ def test_ml_api_preserves_pydantic_validation():
 
     extra_field = {**SAMPLE_EMPLOYEE_HIGH_RISK, "Unexpected": 1}
     assert client.post("/predict", json=extra_field).status_code == 422
+
+
+def test_duplicate_model_artifact_is_removed():
+    duplicate_path = PROJECT_ROOT / "src" / "ml" / "attrition-api" / "mlp_model.joblib"
+    assert not duplicate_path.exists()
+
+
+def test_explain_employee_and_predict_explain_endpoint():
+    factors = predictor.explain_employee(SAMPLE_EMPLOYEE_HIGH_RISK, top_n=5)
+    assert len(factors) == 5
+    for factor in factors:
+        assert set(factor.keys()) == {"feature", "value", "impact", "direction"}
+        assert factor["direction"] in {"increases_risk", "decreases_risk", "neutral"}
+        assert factor["feature"] in SAMPLE_EMPLOYEE_HIGH_RISK
+
+    explained = predictor.predict_employee(
+        SAMPLE_EMPLOYEE_HIGH_RISK, include_explanation=True, top_n=3
+    )
+    assert explained["attrition"] == "Yes"
+    assert explained["probability"] == 0.8753
+    assert explained["explanation_method"] == "perturbation_sensitivity"
+    assert len(explained["top_factors"]) == 3
+
+    ml_api = _load_ml_api_module()
+    client = TestClient(ml_api.app)
+    resp = client.post("/predict/explain", json=SAMPLE_EMPLOYEE_HIGH_RISK)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["attrition"] == "Yes"
+    assert body["probability"] == 0.8753
+    assert len(body["top_factors"]) == 5
+    assert "causality" in body["disclaimer"].lower()

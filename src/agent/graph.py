@@ -10,12 +10,15 @@ from src.agent.routing import route_after_action, route_after_decision
 from src.agent.state import AgentState
 
 
-def build_graph(decision_fn: Callable[[AgentState], dict] | None = None):
+def build_graph(
+    decision_fn: Callable[[AgentState], dict] | None = None,
+    generation_fn: Callable[[AgentState], dict] | None = None,
+):
     """Assemble and compile the minimal LangGraph workflow."""
     graph = StateGraph(AgentState)
     graph.add_node("decision_node", decision_fn or decision_node)
     graph.add_node("action_node", action_node)
-    graph.add_node("generation_node", generation_node)
+    graph.add_node("generation_node", generation_fn or generation_node)
 
     graph.add_edge(START, "decision_node")
     graph.add_conditional_edges(

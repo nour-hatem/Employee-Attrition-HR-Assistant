@@ -10,9 +10,17 @@ def error_response(code: str, message: str) -> dict:
     return {"success": False, "data": None, "error": {"code": code, "message": message}}
 
 
-def run_ml_prediction(employee: dict) -> dict:
+def run_ml_prediction(
+    employee: dict,
+    include_explanation: bool = False,
+    allow_defaults: bool = False,
+) -> dict:
     try:
-        return predict_attrition(employee)
+        return predict_attrition(
+            employee,
+            include_explanation=include_explanation,
+            allow_defaults=allow_defaults,
+        )
     except Exception:
         return error_response("tool_error", "Prediction failed.")
 

@@ -1,5 +1,6 @@
-"""Unit tests for Milestone 2 LangGraph state, routing, stub nodes, and graph."""
+"""Unit tests for LangGraph state, routing, grounded generation, and graph loop."""
 import json
+from unittest.mock import patch
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
@@ -29,8 +30,11 @@ def test_reducers_append_messages_and_accumulate_tool_results():
             }
         return {"messages": [AIMessage(content="done")]}
 
-    graph = build_graph(decision_fn=one_tool_then_done)
-    result = graph.invoke(create_initial_state("hello"))
+    with patch(
+        "src.agent.nodes.get_llm", side_effect=ValueError("Missing GOOGLE_API_KEY")
+    ):
+        graph = build_graph(decision_fn=one_tool_then_done)
+        result = graph.invoke(create_initial_state("hello"))
 
     assert isinstance(result["messages"][0], HumanMessage)
     assert len(result["messages"]) == 5  # Human + AI(tool) + Tool + AI(done) + AI(gen)
@@ -38,14 +42,17 @@ def test_reducers_append_messages_and_accumulate_tool_results():
 
 
 def test_decision_without_tool_call_goes_to_generation():
-    graph = build_graph(
-        decision_fn=lambda state: {"messages": [AIMessage(content="no tool")]}
-    )
-    result = graph.invoke(create_initial_state("What is the policy?"))
+    with patch(
+        "src.agent.nodes.get_llm", side_effect=ValueError("Missing GOOGLE_API_KEY")
+    ):
+        graph = build_graph(
+            decision_fn=lambda state: {"messages": [AIMessage(content="no tool")]}
+        )
+        result = graph.invoke(create_initial_state("What is the policy?"))
 
     assert result["iteration_count"] == 0
     assert result["tool_results"] == []
-    assert "0 tool result(s)" in result["final_answer"]
+    assert "No supporting tool results were available" in result["final_answer"]
     assert isinstance(result["messages"][-1], AIMessage)
     assert result["messages"][-1].content == result["final_answer"]
 
@@ -92,12 +99,15 @@ def test_always_tool_decision_stops_at_max_iterations():
             ]
         }
 
-    graph = build_graph(decision_fn=always_request_fake_tool)
-    result = graph.invoke(create_initial_state("loop test"))
+    with patch(
+        "src.agent.nodes.get_llm", side_effect=ValueError("Missing GOOGLE_API_KEY")
+    ):
+        graph = build_graph(decision_fn=always_request_fake_tool)
+        result = graph.invoke(create_initial_state("loop test"))
 
     assert result["iteration_count"] == 5
     assert len(result["tool_results"]) == 5
-    assert "5 tool result(s)" in result["final_answer"]
+    assert "maximum agent iteration limit (5)" in result["final_answer"]
 
     tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
     assert [m.tool_call_id for m in tool_messages] == requested_ids

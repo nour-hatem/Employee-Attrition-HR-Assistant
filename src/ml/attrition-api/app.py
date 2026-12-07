@@ -73,6 +73,24 @@ class Prediction(BaseModel):
     probability: float
 
 
+class FeatureFactor(BaseModel):
+    feature: str
+    value: str | int | float
+    impact: float
+    direction: Literal["increases_risk", "decreases_risk", "neutral"]
+
+
+class PredictionExplanation(Prediction):
+    top_factors: List[FeatureFactor]
+    explanation_method: str
+    disclaimer: str
+
+
+EXPLANATION_DISCLAIMER = (
+    "Local model sensitivity only; does not establish causality or constitute an employment decision."
+)
+
+
 app = FastAPI(title="Employee Attrition API", version="1.0.0")
 
 
@@ -84,6 +102,12 @@ def health():
 @app.post("/predict", response_model=Prediction)
 def predict_one(employee: Employee):
     return Prediction(**predict_employee(employee.model_dump()))
+
+
+@app.post("/predict/explain", response_model=PredictionExplanation)
+def predict_one_explain(employee: Employee):
+    result = predict_employee(employee.model_dump(), include_explanation=True)
+    return PredictionExplanation(**result, disclaimer=EXPLANATION_DISCLAIMER)
 
 
 @app.post("/predict/batch", response_model=List[Prediction])

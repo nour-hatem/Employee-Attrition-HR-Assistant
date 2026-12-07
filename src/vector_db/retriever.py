@@ -33,6 +33,7 @@ def search_hr_policies(query: str, filters: dict | None = None, k: int = 4) -> d
             "text": text,
             "source": metadata.get("source", "unknown"),
             "page": metadata.get("page_number"),
+            "policy_id": metadata.get("policy_id"),
             "metadata": metadata,
             "distance": distance,
         }

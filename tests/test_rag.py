@@ -60,5 +60,47 @@ def test_ingest_and_search_returns_source(tmp_path, monkeypatch):
     assert results["success"] is True
     passage = results["data"]["documents"][0]
     assert passage["source"] == "sample/demo/benefits.md"
+    assert passage["policy_id"] is None
+    assert "policy_id" not in passage["metadata"]
     assert passage["metadata"]["is_sample"] is True
     assert passage["metadata"]["source_url"].startswith("https://example.com/handbook/blob/main/")
+
+
+def test_load_policy_section_index_has_all_36_entries():
+    index = ingestion.load_policy_section_index()
+    assert len(index) == 36
+    assert index[("sample/basecamp-handbook/benefits-and-perks.md", "paid time off")]["policy_id"] == "RAG-37S-010"
+
+
+def test_ingest_attaches_policy_id_from_registry(tmp_path, monkeypatch):
+    documents = tmp_path / "documents"
+    handbook_dir = documents / "sample" / "basecamp-handbook"
+    handbook_dir.mkdir(parents=True)
+    (handbook_dir / "benefits-and-perks.md").write_text(
+        "## Paid Time Off\nEmployees get 20 vacation days.\n\n"
+        "### Sabbatical\nEvery three years employees may take a 6-week sabbatical.\n\n"
+        "## Unregistered Section\nCustom note not in the registry.\n",
+        encoding="utf-8",
+    )
+
+    database = tmp_path / "chroma"
+    monkeypatch.setattr(ingestion, "CHROMA_COLLECTION_NAME", "rag_policy_test")
+    monkeypatch.setattr(retriever, "CHROMA_COLLECTION_NAME", "rag_policy_test")
+    monkeypatch.setattr(retriever, "CHROMA_PERSIST_DIRECTORY", str(database))
+
+    indexed = ingestion.ingest_documents(documents, database)
+    assert indexed["success"] is True
+
+    pto = retriever.search_hr_policies("vacation days", k=1)
+    assert pto["success"] is True
+    assert pto["data"]["documents"][0]["policy_id"] == "RAG-37S-010"
+    assert pto["data"]["documents"][0]["metadata"]["policy_id"] == "RAG-37S-010"
+
+    sabbatical = retriever.search_hr_policies("6-week sabbatical", k=1)
+    assert sabbatical["success"] is True
+    assert sabbatical["data"]["documents"][0]["policy_id"] == "RAG-37S-011"
+
+    unregistered = retriever.search_hr_policies("Custom note not in the registry", k=1)
+    assert unregistered["success"] is True
+    assert unregistered["data"]["documents"][0]["policy_id"] is None
+    assert "policy_id" not in unregistered["data"]["documents"][0]["metadata"]

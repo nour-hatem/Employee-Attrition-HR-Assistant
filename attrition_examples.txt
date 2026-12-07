@@ -1,0 +1,79 @@
+What is the attrition risk for a 26-year-old single female laboratory technician in Research & Development earning $2,450/month who works overtime, travels frequently, has work-life balance 1, and has 1 year at the company?
+
+
+
+
+
+
+Age: 26  
+BusinessTravel: Travel_Frequently  
+DailyRate: 420  
+Department: Research & Development  
+DistanceFromHome: 24  
+Education: 2  
+EducationField: Technical Degree  
+EnvironmentSatisfaction: 1  
+Gender: Male  
+HourlyRate: 45  
+JobInvolvement: 2  
+JobLevel: 1  
+JobRole: Laboratory Technician  
+JobSatisfaction: 1  
+MaritalStatus: Single  
+MonthlyIncome: 2450  
+MonthlyRate: 9800  
+NumCompaniesWorked: 5  
+OverTime: Yes  
+PercentSalaryHike: 11  
+PerformanceRating: 3  
+RelationshipSatisfaction: 2  
+StockOptionLevel: 0  
+TotalWorkingYears: 4  
+TrainingTimesLastYear: 1  
+WorkLifeBalance: 1  
+YearsAtCompany: 1  
+YearsInCurrentRole: 0  
+YearsSinceLastPromotion: 0  
+YearsWithCurrManager: 0
+
+
+
+
+
+
+
+
+
+
+
+
+Age: 47  
+BusinessTravel: Non-Travel  
+DailyRate: 1280  
+Department: Human Resources  
+DistanceFromHome: 4  
+Education: 4  
+EducationField: Human Resources  
+EnvironmentSatisfaction: 4  
+Gender: Female  
+HourlyRate: 82  
+JobInvolvement: 4  
+JobLevel: 4  
+JobRole: Manager  
+JobSatisfaction: 4  
+MaritalStatus: Married  
+MonthlyIncome: 14800  
+MonthlyRate: 21500  
+NumCompaniesWorked: 2  
+OverTime: No  
+PercentSalaryHike: 15  
+PerformanceRating: 3  
+RelationshipSatisfaction: 4  
+StockOptionLevel: 2  
+TotalWorkingYears: 22  
+TrainingTimesLastYear: 3  
+WorkLifeBalance: 4  
+YearsAtCompany: 14  
+YearsInCurrentRole: 8  
+YearsSinceLastPromotion: 2  
+YearsWithCurrManager: 7

@@ -25,11 +25,8 @@ NUMERICAL = _bundle["numerical_columns"]
 CATEGORICAL = _bundle["categorical_columns"]
 
 
-def predict(employees: list[dict]) -> list[dict]:
-    """Apply notebook-aligned preprocessing and predict attrition for a batch."""
-    if not employees:
-        return []
-
+def _build_feature_matrix(employees: list[dict]) -> pd.DataFrame:
+    """Apply notebook-aligned numerical scaling and categorical encoding."""
     raw = pd.DataFrame(employees)
 
     numeric = pd.DataFrame(scaler.transform(raw[NUMERICAL]), columns=NUMERICAL)
@@ -37,7 +34,24 @@ def predict(employees: list[dict]) -> list[dict]:
         encoder.transform(raw[CATEGORICAL]),
         columns=encoder.get_feature_names_out(CATEGORICAL),
     )
-    X = pd.concat([numeric, categorical], axis=1)[FEATURES]
+    return pd.concat([numeric, categorical], axis=1)[FEATURES]
+
+
+def _categorical_feature_columns(feature_columns: list[str]) -> dict[str, list[str]]:
+    """Map each raw categorical feature name to its one-hot encoded column names."""
+    col_set = set(feature_columns)
+    mapping: dict[str, list[str]] = {}
+    for col, categories in zip(CATEGORICAL, encoder.categories_):
+        mapping[col] = [f"{col}_{cat}" for cat in categories if f"{col}_{cat}" in col_set]
+    return mapping
+
+
+def predict(employees: list[dict]) -> list[dict]:
+    """Apply notebook-aligned preprocessing and predict attrition for a batch."""
+    if not employees:
+        return []
+
+    X = _build_feature_matrix(employees)
 
     labels = label_encoder.inverse_transform(model.predict(X))
     probabilities = model.predict_proba(X)[:, 1]
@@ -47,6 +61,52 @@ def predict(employees: list[dict]) -> list[dict]:
     ]
 
 
-def predict_employee(employee_features: dict) -> dict:
+def explain_employee(employee_features: dict, top_n: int = 5) -> list[dict]:
+    """Estimate local feature contributions via single-feature baseline perturbation."""
+    base_X = _build_feature_matrix([employee_features])
+    base_prob = float(model.predict_proba(base_X)[:, 1][0])
+
+    raw_features = list(NUMERICAL) + list(CATEGORICAL)
+    cat_columns = _categorical_feature_columns(list(base_X.columns))
+
+    perturbed_rows = [base_X.iloc[0].copy() for _ in raw_features]
+    for row, feature in zip(perturbed_rows, raw_features):
+        if feature in NUMERICAL:
+            row[feature] = 0.0
+        else:
+            for encoded_col in cat_columns.get(feature, []):
+                row[encoded_col] = 0.0
+
+    perturbed_X = pd.DataFrame(perturbed_rows, columns=base_X.columns)
+    perturbed_probs = model.predict_proba(perturbed_X)[:, 1]
+
+    factors: list[dict] = []
+    for feature, perturbed_prob in zip(raw_features, perturbed_probs):
+        impact = round(float(base_prob - float(perturbed_prob)), 4)
+        direction = (
+            "increases_risk"
+            if impact > 0
+            else ("decreases_risk" if impact < 0 else "neutral")
+        )
+        factors.append(
+            {
+                "feature": str(feature),
+                "value": employee_features[feature],
+                "impact": impact,
+                "direction": direction,
+            }
+        )
+
+    factors.sort(key=lambda item: abs(item["impact"]), reverse=True)
+    return factors[: max(1, top_n)]
+
+
+def predict_employee(
+    employee_features: dict, include_explanation: bool = False, top_n: int = 5
+) -> dict:
     """Predict attrition risk for a single employee feature dictionary."""
-    return predict([employee_features])[0]
+    result = predict([employee_features])[0]
+    if include_explanation:
+        result["top_factors"] = explain_employee(employee_features, top_n=top_n)
+        result["explanation_method"] = "perturbation_sensitivity"
+    return result

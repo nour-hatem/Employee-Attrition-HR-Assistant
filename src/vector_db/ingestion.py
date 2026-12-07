@@ -12,6 +12,38 @@ from src.vector_db.chunking import chunk_text
 from src.vector_db.embeddings import get_embedding_model
 
 SUPPORTED = {".md", ".markdown", ".txt", ".pdf"}
+DEFAULT_POLICY_REGISTRY_PATH = (
+    Path(__file__).resolve().parents[2] / "docs" / "rag-policy-sections.json"
+)
+
+
+def _normalize_heading(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip()).lower()
+
+
+def load_policy_section_index(
+    registry_path: str | Path | None = DEFAULT_POLICY_REGISTRY_PATH,
+) -> dict[tuple[str, str], dict[str, str]]:
+    """Map (source_file, normalized_heading) to policy metadata from the registry."""
+    if registry_path is None:
+        return {}
+    path = Path(registry_path)
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    index: dict[tuple[str, str], dict[str, str]] = {}
+    for row in data.get("sections", []):
+        source_file = str(row.get("source_file", "")).strip().lower()
+        heading = _normalize_heading(str(row.get("section_heading", "")))
+        policy_id = str(row.get("policy_id", "")).strip()
+        if not source_file or not heading or not policy_id:
+            continue
+        index[(source_file, heading)] = {
+            "policy_id": policy_id,
+            "policy_title": str(row.get("title", "")).strip(),
+            "policy_topics": ",".join(str(t) for t in row.get("topics", [])),
+        }
+    return index
 
 
 def read_file(path: Path) -> list[tuple[str, int | None, str | None]]:
@@ -38,8 +70,13 @@ def read_file(path: Path) -> list[tuple[str, int | None, str | None]]:
     return sections or [(text, None, None)]
 
 
-def ingest_documents(input_dir: str | Path, persist_directory: str | Path = CHROMA_PERSIST_DIRECTORY,
-                     chunk_size: int = 800, overlap: int = 120) -> dict:
+def ingest_documents(
+    input_dir: str | Path,
+    persist_directory: str | Path = CHROMA_PERSIST_DIRECTORY,
+    chunk_size: int = 800,
+    overlap: int = 120,
+    policy_registry_path: str | Path | None = DEFAULT_POLICY_REGISTRY_PATH,
+) -> dict:
     """Index supported files and attach source details to every chunk."""
     folder = Path(input_dir)
     if not folder.is_dir():
@@ -47,6 +84,7 @@ def ingest_documents(input_dir: str | Path, persist_directory: str | Path = CHRO
 
     manifest_path = folder / "sources.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    policy_index = load_policy_section_index(policy_registry_path)
     client = chromadb.PersistentClient(path=str(persist_directory))
     collection = client.get_or_create_collection(
         CHROMA_COLLECTION_NAME, embedding_function=get_embedding_model(), metadata={"hnsw:space": "cosine"}
@@ -81,14 +119,26 @@ def ingest_documents(input_dir: str | Path, persist_directory: str | Path = CHRO
         try:
             ids, documents, metadatas = [], [], []
             for text, page, heading in read_file(path):
+                policy_entry = (
+                    policy_index.get((source.lower(), _normalize_heading(heading)))
+                    if heading
+                    else None
+                )
                 for chunk in chunk_text(text, chunk_size, overlap):
                     number = len(ids)
-                    context = f"Document: {title}" + (f"\nSection: {heading}" if heading else "")
+                    context_lines = [f"Document: {title}"]
+                    if heading:
+                        context_lines.append(f"Section: {heading}")
+                    if policy_entry:
+                        context_lines.append(f"Policy ID: {policy_entry['policy_id']}")
+                    context = "\n".join(context_lines)
                     metadata = {**base_metadata, "chunk_index": number}
                     if page is not None:
                         metadata["page_number"] = page
                     if heading:
                         metadata["section"] = heading
+                    if policy_entry:
+                        metadata.update(policy_entry)
                     ids.append(f"{source}:{page or 0}:{number}")
                     documents.append(f"{context}\n\n{chunk}")
                     metadatas.append(metadata)
@@ -107,8 +157,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Index HR documents in ChromaDB.")
     parser.add_argument("--input-dir", default="data/hr_documents")
     parser.add_argument("--persist-directory", default=CHROMA_PERSIST_DIRECTORY)
+    parser.add_argument("--policy-registry", default=str(DEFAULT_POLICY_REGISTRY_PATH))
     args = parser.parse_args()
-    result = ingest_documents(args.input_dir, args.persist_directory)
+    result = ingest_documents(
+        args.input_dir,
+        args.persist_directory,
+        policy_registry_path=args.policy_registry,
+    )
     print(result)
     if not result["success"]:
         raise SystemExit(1)

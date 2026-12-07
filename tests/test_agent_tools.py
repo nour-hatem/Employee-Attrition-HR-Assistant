@@ -63,6 +63,16 @@ def test_predict_attrition_matches_predictor_on_synthetic_payload():
     assert result == {"success": True, "data": expected, "error": None}
 
 
+def test_predict_attrition_with_explanation():
+    result = predict_attrition(SYNTHETIC_EMPLOYEE, include_explanation=True, top_n=4)
+
+    assert result["success"] is True
+    assert result["error"] is None
+    assert result["data"]["attrition"] in {"Yes", "No"}
+    assert len(result["data"]["top_factors"]) == 4
+    assert result["data"]["explanation_method"] == "perturbation_sensitivity"
+
+
 def test_predict_attrition_missing_features():
     result = predict_attrition({"Age": 41})
 
