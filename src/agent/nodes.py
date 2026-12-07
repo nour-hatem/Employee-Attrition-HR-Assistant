@@ -1,12 +1,15 @@
 """LangGraph node implementations."""
 import json
+from pathlib import Path
 
-from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import ValidationError
 
 from src.agent.llm import get_llm
-from src.agent.state import AgentState
+from src.agent.state import MAX_ITERATIONS, AgentState
 from src.agent.tools import error_response, run_ml_prediction, tools, tools_by_name
+
+LOG_PATH = Path("logs/agent_iterations.jsonl")
 
 DECISION_PROMPT = (
     "You are the decision step of an HR assistant agent. Each turn, choose exactly one next action or stop.\n"
@@ -68,19 +71,52 @@ def action_node(state: AgentState) -> dict:
             )
         )
 
+    iteration = state["iteration_count"] + 1
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with LOG_PATH.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"iteration": iteration, "action": tool_name, "tool_input": args, "tool_output": result}) + "\n")
+
     return {
         "messages": tool_messages,
         "tool_results": [{"tool": tool_name, "args": args, "result": result}],
-        "iteration_count": state["iteration_count"] + 1,
+        "iteration_count": iteration,
         "awaiting_user": tool_name == "ask_user",
     }
 
 
+GENERATION_PROMPT = (
+    "You are the answer step of an HR assistant agent. Answer the user's latest question using only the tool results JSON you are given.\n"
+    "- Never invent numbers, probabilities, policy details or source names.\n"
+    "- If a tool failed (success false), say which tool, its error, and what could not be answered.\n"
+    "- If the results do not fully answer the question, list what remains unresolved.\n"
+    "- If there are no tool results, say no HR data was checked.\n"
+    "- Keep it short. Do not add disclaimers; they are added after your answer."
+)
+UNRESOLVED_NOTE = f"Note: the agent reached the limit of {MAX_ITERATIONS} actions before resolving this question."
+RESPONSIBLE_USE_NOTE = "Responsible use: the attrition prediction is a risk signal, not a hiring, firing or promotion decision."
+SAMPLE_DATA_NOTE = "Data note: the HR handbook content (Basecamp) is sample data."
+
+
 def generation_node(state: AgentState) -> dict:
-    """Stub generation node: returns a deterministic answer mentioning tool_results count."""
-    count = len(state.get("tool_results", []))
-    answer = f"Stub answer based on {count} tool result(s)."
-    return {
-        "final_answer": answer,
-        "messages": [AIMessage(content=answer)],
-    }
+    user_text = "\n".join(
+        m.content for m in state["messages"] if isinstance(m, HumanMessage)
+    )
+    results_json = json.dumps(state.get("tool_results", []), indent=2)
+    prompt = (
+        f"User messages (latest last):\n{user_text}\n\n"
+        f"Tool results JSON:\n{results_json}"
+    )
+    try:
+        reply = get_llm().invoke(
+            [SystemMessage(GENERATION_PROMPT), HumanMessage(prompt)]
+        )
+        answer = reply.text
+    except Exception:
+        answer = "The answer model is unavailable."
+
+    notes = []
+    if state.get("iteration_count", 0) >= MAX_ITERATIONS:
+        notes.append(UNRESOLVED_NOTE)
+    notes.extend([RESPONSIBLE_USE_NOTE, SAMPLE_DATA_NOTE])
+    final = f"{answer}\n\n" + "\n".join(notes)
+    return {"final_answer": final, "messages": [AIMessage(content=final)]}

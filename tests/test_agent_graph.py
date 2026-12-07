@@ -4,6 +4,7 @@ import json
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from src.agent.graph import build_graph
+from src.agent.nodes import RESPONSIBLE_USE_NOTE, SAMPLE_DATA_NOTE, UNRESOLVED_NOTE
 from src.agent.routing import route_after_action, route_after_decision
 from src.agent.state import MAX_ITERATIONS, create_initial_state
 
@@ -45,7 +46,7 @@ def test_decision_without_tool_call_goes_to_generation():
 
     assert result["iteration_count"] == 0
     assert result["tool_results"] == []
-    assert "0 tool result(s)" in result["final_answer"]
+    assert result["final_answer"] == f"Fake grounded answer.\n\n{RESPONSIBLE_USE_NOTE}\n{SAMPLE_DATA_NOTE}"
     assert isinstance(result["messages"][-1], AIMessage)
     assert result["messages"][-1].content == result["final_answer"]
 
@@ -97,7 +98,9 @@ def test_always_tool_decision_stops_at_max_iterations():
 
     assert result["iteration_count"] == 5
     assert len(result["tool_results"]) == 5
-    assert "5 tool result(s)" in result["final_answer"]
+    assert result["final_answer"] == (
+        f"Fake grounded answer.\n\n{UNRESOLVED_NOTE}\n{RESPONSIBLE_USE_NOTE}\n{SAMPLE_DATA_NOTE}"
+    )
 
     tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
     assert [m.tool_call_id for m in tool_messages] == requested_ids
