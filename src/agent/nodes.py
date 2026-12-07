@@ -1,16 +1,34 @@
 """LangGraph node implementations."""
 import json
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from pydantic import ValidationError
 
+from src.agent.llm import get_llm
 from src.agent.state import AgentState
-from src.agent.tools import error_response, run_ml_prediction, tools_by_name
+from src.agent.tools import error_response, run_ml_prediction, tools, tools_by_name
+
+DECISION_PROMPT = (
+    "You are the decision step of an HR assistant agent. Each turn, choose exactly one next action or stop.\n"
+    "- ml_prediction: attrition risk of the current employee. Use it only when the question is about this employee's attrition risk. If its result has error code missing_features, call ask_user with the missing_fields from that result.\n"
+    "- vector_search: HR policy and handbook text.\n"
+    "- graph_search: relationships between roles, departments, benefits, training and policies.\n"
+    "- ask_user: only when required information is missing.\n"
+    "To stop, reply without calling a tool and without writing the answer; a separate step writes it.\n"
+    "Use previous tool results (JSON with success, data, error) before choosing. Never repeat a call that already failed with the same arguments. Stop as soon as the results answer the question or no tool fits."
+)
 
 
 def decision_node(state: AgentState) -> dict:
-    """Stub decision node: returns an AIMessage with no tool calls."""
-    return {"messages": [AIMessage(content="Stub decision: no tool calls.")]}
+    try:
+        reply = (
+            get_llm()
+            .bind_tools(tools)
+            .invoke([SystemMessage(DECISION_PROMPT)] + state["messages"])
+        )
+    except Exception:
+        reply = AIMessage(content="The decision model is unavailable.")
+    return {"messages": [reply]}
 
 
 def action_node(state: AgentState) -> dict:
@@ -54,6 +72,7 @@ def action_node(state: AgentState) -> dict:
         "messages": tool_messages,
         "tool_results": [{"tool": tool_name, "args": args, "result": result}],
         "iteration_count": state["iteration_count"] + 1,
+        "awaiting_user": tool_name == "ask_user",
     }
 
 
