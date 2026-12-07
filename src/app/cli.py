@@ -59,6 +59,10 @@ def main() -> None:
             state = graph.invoke(state)
 
         print(state["final_answer"])
+        if state["tool_results"]:
+            print("\nIteration log:")
+            for i, r in enumerate(state["tool_results"], 1):
+                print(json.dumps({"iteration": i, "action": r["tool"], "tool_input": r["args"], "tool_output": r["result"]}))
 
 
 if __name__ == "__main__":
