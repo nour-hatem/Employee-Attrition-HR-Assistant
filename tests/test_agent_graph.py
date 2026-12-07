@@ -9,7 +9,7 @@ from src.agent.state import MAX_ITERATIONS, create_initial_state
 
 
 def test_graph_compiles():
-    graph = build_graph()
+    graph = build_graph(decision_fn=lambda state: {"messages": [AIMessage(content="ok")]})
     assert hasattr(graph, "invoke")
 
 
@@ -38,7 +38,9 @@ def test_reducers_append_messages_and_accumulate_tool_results():
 
 
 def test_decision_without_tool_call_goes_to_generation():
-    graph = build_graph()
+    graph = build_graph(
+        decision_fn=lambda state: {"messages": [AIMessage(content="no tool")]}
+    )
     result = graph.invoke(create_initial_state("What is the policy?"))
 
     assert result["iteration_count"] == 0

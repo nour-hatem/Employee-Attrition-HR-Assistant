@@ -32,6 +32,7 @@ def build_graph(decision_fn: Callable[[AgentState], dict] | None = None):
         {
             "decision_node": "decision_node",
             "generation_node": "generation_node",
+            END: END,
         },
     )
     graph.add_edge("generation_node", END)

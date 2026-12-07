@@ -14,4 +14,4 @@ def get_llm() -> ChatGoogleGenerativeAI:
     api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not api_key or not api_key.strip():
         raise ValueError("Missing GOOGLE_API_KEY environment variable.")
-    return ChatGoogleGenerativeAI(model=model)
+    return ChatGoogleGenerativeAI(model=model, timeout=60, max_retries=2)

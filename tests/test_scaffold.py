@@ -1,12 +1,18 @@
-from src.agent.routing import MAX_ITERATIONS, should_continue
+from src.agent.routing import MAX_ITERATIONS, route_after_action
 from src.vector_db.chunking import chunk_text
 from src.ml.predict import predict_attrition
 
 
-def test_iteration_limit_routes_to_finalize():
+def test_iteration_limit_routes_to_generation():
     assert MAX_ITERATIONS == 5
-    assert should_continue(5, True) == "finalize"
-    assert should_continue(2, True) == "tools"
+    assert (
+        route_after_action({"iteration_count": 5, "awaiting_user": False})
+        == "generation_node"
+    )
+    assert (
+        route_after_action({"iteration_count": 2, "awaiting_user": False})
+        == "decision_node"
+    )
 
 
 def test_empty_prediction_input_is_safe():
