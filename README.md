@@ -45,14 +45,14 @@ Employee attrition is expensive. Replacing an employee can involve recruitment, 
 2. **Unstructured HR documents** such as handbooks, benefit pages, and career policies.
 3. **Relationship data** such as which roles belong to a department, which benefits are offered, and which policies support retention.
 
-This project builds tested layers that are designed to work together:
+This project connects three independent data layers through a LangGraph assistant:
 
-- A trained **Multilayer Perceptron (MLP)** estimates an employee's attrition probability.
-- A **RAG pipeline** retrieves relevant HR passages from ChromaDB with source metadata.
+- A trained **Multilayer Perceptron (MLP)** estimates an employee's attrition probability and local perturbation sensitivity drivers, supporting both complete feature profiles and partial natural-language employee descriptions (with dataset baseline imputation).
+- A **RAG pipeline** retrieves relevant HR passages from ChromaDB with source metadata and `policy_id` tags (`RAG-37S-###`).
 - A **Neo4j graph** answers structured questions about departments, roles, benefits, training, and policies.
-- The planned **LangGraph agent** routes a user question to the right tool, combines evidence, and produces a grounded answer with sources and limitations.
+- A **LangGraph agent** (`decision_node` → `action_node` → `generation_node`) dynamically selects tools, pauses for missing inputs via `ask_user`, logs every iteration to `logs/agent_iterations.log`, and synthesizes grounded answers with sources and limitations.
 
-The policy registry, graph, and document index are designed around a shared policy ID (`RAG-37S-###`). The intended flow is to use a retrieved passage's policy ID to resolve its graph policy, benefit, and related retention strategy. The current ingestion does **not** yet attach `policy_id` to ChromaDB chunk metadata, so this bridge is a planned integration point.
+The policy registry, Neo4j graph, and ChromaDB index are linked by the shared `policy_id` key (`RAG-37S-###`) from `docs/rag-policy-sections.json`, allowing the agent to resolve a retrieved handbook passage directly to its graph policy, benefits, and retention strategies via `policy_details`.
 
 ---
 
@@ -74,9 +74,9 @@ flowchart LR
     F --> UI
 ```
 
-The agent is designed to stop early when it has enough evidence and never exceed five iterations. Tool failures are returned as structured results so the assistant can explain what remains unresolved.
+The agent stops early when it has enough evidence, never exceeds five tool iterations (`MAX_AGENT_ITERATIONS=5`), handles `ask_user` pauses for missing inputs, and returns structured tool failures so `generation_node` can explain what remains unresolved.
 
-**Current implementation:** the ML API, RAG pipeline/API, and Neo4j graph are functional. The LangGraph agent and Streamlit UI are still scaffolds; see [Project status](#project-status).
+**Current implementation:** all backend layers (ML prediction + perturbation explanations, RAG pipeline/API, Neo4j graph), the LangGraph agent, Streamlit UI, interactive CLI, unified `/chat` HTTP API, `policy_id` cross-store bridge, and iteration logging are implemented and verified. See [Project status](#project-status).
 
 ---
 
@@ -87,31 +87,38 @@ The agent is designed to stop early when it has enough evidence and never exceed
 - Trained on the IBM HR Employee Attrition dataset.
 - Uses preprocessing that matches the training notebook: numerical scaling, one-hot encoding, and SMOTE on the training set.
 - Tuned MLP selected for better recall and F1 on the imbalanced attrition class.
-- Exposed through a FastAPI service with single and batch prediction endpoints.
+- Exposed through a FastAPI service (`/predict`, `/predict/explain`, `/predict/batch`) and direct Python wrappers (`src/ml/predict.py`, `src/ml/predictor.py`).
+- Supports local perturbation sensitivity explanations (`top_factors`) and natural-language attribute extraction (`src/ml/feature_extraction.py`) with transparent IBM HR baseline imputation when partial employee details are provided.
 
 ### HR document retrieval
 
 - Loads Markdown, text, and PDF files.
 - Splits documents into overlapping chunks (800 characters, 120-character overlap).
 - Embeds chunks with ChromaDB's default `all-MiniLM-L6-v2` model.
-- Stores source file, section heading, page number, category, and sample-data flags as metadata.
+- Stores source file, section heading, page number, category, `policy_id`, and sample-data flags as metadata.
 - Supports filtered search, including `{"is_sample": true}`.
-- Exposed through a FastAPI search endpoint.
+- Exposed through the FastAPI `/search` endpoint and `vector_search` agent tool.
 
 ### HR knowledge graph
 
 - Neo4j graph with departments, job roles, benefits, training programs, HR policies, and retention strategies.
 - Validated seed data with idempotent writes and uniqueness constraints.
-- Policy IDs are the intended cross-store key between the registry, graph, and ChromaDB; attaching them to chunks is still pending.
+- Policy IDs (`RAG-37S-###`) link `HRPolicy` nodes in Neo4j directly to retrieved ChromaDB chunks.
 - Case-insensitive, whitespace-normalized matching with aliases.
 - Eight registered, parameterized question types.
-- A manual CLI that prints structured JSON.
+- Exposed through a manual CLI (`src/graph_db/cli.py`) and the `graph_search` agent tool.
+
+### LangGraph agent, UI & observability
+
+- `decision_node`, `action_node`, and `generation_node` with conditional routing (`src/agent/routing.py`) and a 5-iteration safety limit.
+- Structured JSONL iteration trace logging (`logs/agent_iterations.log`) recording iteration number, selected action, tool input, and tool output.
+- Available via the **Streamlit UI** (`src/app/streamlit_app.py`), **interactive CLI** (`src/app/cli.py`), and **unified FastAPI `/chat` API** (`src/app/api.py`), with grounded fallback responses when the LLM is unavailable or rate-limited.
 
 ### Testing and validation
 
-- Unit and integration tests for RAG ingestion/search, the HTTP API, graph seeding, graph queries, and CLI behavior.
+- Unit and integration tests across ML prediction/explanations, natural-language feature extraction, RAG ingestion/`policy_id` matching, Neo4j seeding/queries, LangGraph nodes/routing/generation/behavior, logger traces, HTTP APIs, and CLI (`121 passed`).
 - Seed validation rejects malformed policy IDs, duplicate IDs, missing nodes, invalid types, alias collisions, and inconsistent relationships.
-- Graph tests skip when Neo4j is unavailable.
+- Graph and live-API tests skip gracefully when Neo4j, ChromaDB, or `GOOGLE_API_KEY` are unavailable.
 
 ---
 
@@ -120,19 +127,16 @@ The agent is designed to stop early when it has enough evidence and never exceed
 | Component | Status | Notes |
 |---|---|---|
 | ML training notebook | ✅ Complete | `src/ml/employee_attrition_prediction_mlp.ipynb` |
-| Attrition ML API | ✅ Working | `src/ml/attrition-api/app.py` |
-| Document ingestion | ✅ Working | `src/vector_db/ingestion.py` |
+| Attrition predictor & NL extraction | ✅ Working | `src/ml/predictor.py`, `src/ml/predict.py`, `src/ml/feature_extraction.py` |
+| Attrition ML API (`/predict`, `/predict/explain`) | ✅ Working | `src/ml/attrition-api/app.py` |
+| Document ingestion & `policy_id` bridge | ✅ Working | `src/vector_db/ingestion.py` |
 | RAG search | ✅ Working | `src/vector_db/retriever.py` |
-| RAG HTTP API | ✅ Working | `src/app/api.py` |
-| Neo4j schema and seeding | ✅ Working | `src/graph_db/schema.py`, `src/graph_db/seed.py` |
-| Neo4j query layer and CLI | ✅ Working | `src/graph_db/queries.py`, `src/graph_db/cli.py` |
-| LangGraph orchestration | 🚧 Scaffold | `src/agent/graph.py`, `src/agent/nodes.py` raise `NotImplementedError` |
-| Streamlit UI | 🚧 Scaffold | `src/app/streamlit_app.py` displays a placeholder |
-| Main CLI | 🚧 Scaffold | `src/app/cli.py` displays a placeholder |
-| ML-to-agent bridge | 🚧 Missing | `src/ml/predict.py` is absent, so `src/agent/tools.py` cannot import yet |
-| `policy_id` chunk metadata | 🚧 Pending | ChromaDB chunks do not yet carry the policy ID needed for the graph bridge |
-
-The current runnable system is the data + ML + RAG + graph backend. The full conversational assistant requires the agent, UI, `src/ml/predict.py`, a configured LLM, and the `policy_id` chunk bridge to be implemented.
+| Unified Agent + RAG HTTP API (`/search`, `/chat`) | ✅ Working | `src/app/api.py` |
+| Neo4j schema, seeding, query layer & CLI | ✅ Working | `src/graph_db/` |
+| LangGraph orchestration & grounded generation | ✅ Working | `src/agent/graph.py`, `src/agent/nodes.py`, `src/agent/routing.py` |
+| Iteration trace logging | ✅ Working | `src/utils/logger.py` → `logs/agent_iterations.log` |
+| Streamlit UI | ✅ Working | `src/app/streamlit_app.py` |
+| Main CLI | ✅ Working | `src/app/cli.py` |
 
 ---
 
@@ -142,12 +146,12 @@ The current runnable system is the data + ML + RAG + graph backend. The full con
 |---|---|
 | Language | Python 3.10+ |
 | ML | scikit-learn, pandas, NumPy, joblib |
-| ML API | FastAPI, Uvicorn, Pydantic |
+| APIs | FastAPI, Uvicorn, Pydantic |
 | RAG | ChromaDB, ONNX MiniLM-L6-v2, PyMuPDF |
 | Graph | Neo4j 5 Community, Cypher |
-| Agent (planned) | LangGraph, LangChain |
-| UI (planned) | Streamlit |
-| Infrastructure | Docker Compose |
+| Agent & LLM | LangGraph, LangChain, Google Gemini (`langchain-google-genai`) |
+| UI | Streamlit |
+| Infrastructure | Docker Compose, PowerShell launcher (`run.ps1`) |
 | Testing | pytest, pytest-cov |
 
 ---
@@ -165,18 +169,21 @@ The current runnable system is the data + ML + RAG + graph backend. The full con
 │   ├── graph_contract.md          # Graph/tool integration contract
 │   ├── graph_db.md                # Graph setup, schema, queries
 │   ├── rag.md                     # RAG quick guide
-│   └── rag-policy-sections.json   # Authoritative policy registry (36 sections)
+│   ├── rag-policy-sections.json   # Authoritative policy registry (36 sections)
+│   └── test_logs/                 # Pytest & live multi-tool trace evidence
+├── logs/                          # Iteration trace logs (`agent_iterations.log`, `graph_tests.log`)
 ├── models/
-│   └── attrition_model/           # Trained MLP bundle and parameters
+│   └── attrition_model/           # Canonical trained MLP bundle and parameters
 ├── src/
-│   ├── agent/                     # LangGraph state, nodes, routing, tools
-│   ├── app/                       # RAG API, CLI, Streamlit scaffold
+│   ├── agent/                     # LangGraph state, LLM factory, nodes, routing, tools
+│   ├── app/                       # Shared chat service, FastAPI `/chat` & `/search`, CLI, Streamlit UI
 │   ├── graph_db/                  # Neo4j connection, schema, seed, queries, CLI
-│   ├── ml/                        # Notebook and attrition API
-│   ├── utils/                     # Config and logging
+│   ├── ml/                        # Notebook, predictor, predict wrapper, NL feature extraction, ML API
+│   ├── utils/                     # Config and PII-conscious + iteration logging
 │   └── vector_db/                 # Chunking, embeddings, ingestion, retrieval
-├── tests/                         # API, RAG, scaffold, and graph tests
+├── tests/                         # ML, RAG, Graph, Agent, API, CLI, and Logger tests
 ├── docker-compose.yml             # Neo4j service
+├── run.ps1                        # Windows one-command launcher (`ui`, `cli`, `api`, `ml-api`)
 ├── requirements.txt               # Project dependencies
 ├── pytest.ini                     # Test configuration
 └── README.md
@@ -209,7 +216,7 @@ The notebook drops `EmployeeCount`, `StandardHours`, `Over18`, and `EmployeeNumb
 - File: `docs/rag-policy-sections.json`
 - 36 policy sections with stable IDs from `RAG-37S-001` through `RAG-37S-036`.
 - The registry is the single source of truth for `HRPolicy` nodes and benefit names.
-- Policy IDs are immutable and are the intended join key between ChromaDB chunks and graph policy nodes. The current ingestion does not yet add `policy_id` to chunk metadata.
+- Policy IDs are immutable and join ChromaDB chunks (`policy_id` metadata) to Neo4j `HRPolicy` nodes via `policy_details`.
 - Topic counts: 24 benefit sections, 12 career-development sections, 31 retention-related sections.
 
 ### 4. Graph fixtures
@@ -276,9 +283,8 @@ The tuned model is the final model. It trades some precision and overall accurac
 
 ### Saved artifacts
 
-- `models/attrition_model/mlp_model.joblib` — trained model, scaler, encoder, label encoder, and feature metadata.
+- `models/attrition_model/mlp_model.joblib` — canonical trained model, scaler, encoder, label encoder, and feature metadata used by `src/ml/predictor.py` and the ML API.
 - `models/attrition_model/mlp_parameters.json` — human-readable hyperparameters, weights, biases, and preprocessing values.
-- `src/ml/attrition-api/mlp_model.joblib` — model bundle used by the standalone ML API.
 
 > `joblib` files can execute code. Only load model files you trust.
 
@@ -312,11 +318,10 @@ Each chunk stores:
 - `page_number` — PDF page when available
 - `category` — parent folder name
 - `document_title`
+- `policy_id`, `policy_title`, `policy_topics` — matched from `docs/rag-policy-sections.json` when section headings align
 - `is_sample` — whether the document is sample data
 - `corpus`, `source_url`, `accessed_on`, `license_status` when listed in `sources.json`
 - `chunk_index`
-
-Not yet stored: `policy_id`. Adding it is the planned bridge between retrieved passages and `HRPolicy` nodes.
 
 ### Retrieval
 
@@ -331,6 +336,7 @@ Not yet stored: `policy_id`. Adding it is the planned bridge between retrieved p
         "text": "...",
         "source": "sample/basecamp-handbook/benefits-and-perks.md",
         "page": null,
+        "policy_id": "RAG-37S-010",
         "metadata": {},
         "distance": 0.53
       }
@@ -450,190 +456,99 @@ Data rules:
 ### Prerequisites
 
 - Python 3.10 or newer
-- Docker and Docker Compose
-- A terminal (Linux/macOS, or WSL on Windows)
+- Docker and Docker Compose (for Neo4j)
+- A Google Gemini API key (`GOOGLE_API_KEY` in `.env`)
 - Enough memory for Neo4j, ChromaDB, and the embedding model (2 GB+ recommended)
 
-### 0. Stop any previously running servers
+### Quick launch on Windows (`run.ps1`)
 
-If servers from an earlier session are still running, stop them first to avoid port conflicts:
+After one-time environment setup (`.venv` + `pip install -r requirements.txt` + `.env`), run:
 
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-kill $(cat logs/rag_api.pid) $(cat logs/ml_api.pid) 2>/dev/null || true
-pkill -f "uvicorn src.app.api:app" 2>/dev/null || true
-pkill -f "uvicorn app:app" 2>/dev/null || true
+```powershell
+.\run.ps1                # Start Neo4j (if Docker is running), index ChromaDB if needed, launch Streamlit UI
+.\run.ps1 -Mode cli      # Launch the interactive terminal CLI
+.\run.ps1 -Mode api      # Launch the unified Agent + RAG FastAPI server (port 8000)
+.\run.ps1 -Mode ml-api   # Launch the standalone ML FastAPI server (port 8001)
+.\run.ps1 -Reindex -Seed # Re-index ChromaDB and re-seed Neo4j before launching
 ```
 
-### 1. One-time setup
+### Manual setup & run steps
+
+#### 1. One-time environment setup
 
 ```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-# Optional: create and activate a virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
+cp .env.example .env    # Set GOOGLE_API_KEY and NEO4J_PASSWORD (8+ chars)
 ```
 
-Create the local environment file if it does not exist:
+#### 2. Start Neo4j and seed/index data
 
 ```bash
-cp .env.example .env    # only if .env is missing
-nano .env               # set NEO4J_PASSWORD to a password of 8+ characters
-```
-
-### 2. Start Neo4j
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
 docker compose up -d
-docker compose ps
+python -m src.graph_db.seed
+python -m src.vector_db.ingestion --input-dir data/hr_documents
 ```
 
-Neo4j Browser: <http://127.0.0.1:7474>  
-Bolt endpoint: `bolt://localhost:7687`
+Neo4j Browser: <http://127.0.0.1:7474> (`bolt://localhost:7687`). The first RAG ingestion downloads the MiniLM embedding model (~80 MB) into `chroma_db/model_cache/`.
 
-### 3. Seed the graph and index the documents
+#### 3. Launch an interface
 
-Run these once, or whenever the data changes:
+- **Streamlit Web UI** (<http://localhost:8501>):
+
+  ```bash
+  python -m streamlit run src/app/streamlit_app.py
+  ```
+
+- **Interactive CLI**:
+
+  ```bash
+  python -m src.app.cli
+  # Optional preloaded employee JSON:
+  python -m src.app.cli --employee-json employee.json
+  ```
+
+- **Unified Agent + RAG HTTP API** (<http://127.0.0.1:8000/docs>):
+
+  ```bash
+  python -m uvicorn src.app.api:app --host 127.0.0.1 --port 8000 --reload
+  ```
+
+- **Standalone Attrition ML API** (<http://127.0.0.1:8001/docs>):
+
+  ```bash
+  python -m uvicorn app:app --app-dir src/ml/attrition-api --host 127.0.0.1 --port 8001 --reload
+  ```
+
+#### 4. Run tests or direct graph queries
 
 ```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-# Load departments, roles, policies, benefits, and relationships into Neo4j
-python3 -m src.graph_db.seed
-
-# Build the ChromaDB index from data/hr_documents
-python3 -m src.vector_db.ingestion --input-dir data/hr_documents
+python -m pytest -q
+python -m src.graph_db.cli --list
+python -m src.graph_db.cli policy_details --param policy_id=RAG-37S-001
 ```
 
-The first ingestion downloads the embedding model (about 80 MB) into `chroma_db/model_cache/`.
-
-Optional: wipe the application graph before reseeding:
+#### 5. Stop Neo4j
 
 ```bash
-python3 -m src.graph_db.seed --reset
-```
-
-### 4. Start the RAG search API — Terminal 1
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-python3 -m uvicorn src.app.api:app --host 127.0.0.1 --port 8000 --reload
-```
-
-- Swagger UI: <http://127.0.0.1:8000/docs>
-- Health check: <http://127.0.0.1:8000/health>
-
-Test it:
-
-```bash
-curl http://127.0.0.1:8000/health
-
-curl -X POST http://127.0.0.1:8000/search \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"What benefits are available?","k":3}'
-```
-
-### 5. Start the attrition ML API — Terminal 2
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project/src/ml/attrition-api"
-
-python3 -m uvicorn app:app --host 127.0.0.1 --port 8001 --reload
-```
-
-- Swagger UI: <http://127.0.0.1:8001/docs>
-- Health check: <http://127.0.0.1:8001/health>
-
-Open the Swagger UI and use **Try it out** on `/predict` to send an employee record. Example response:
-
-```json
-{"attrition": "Yes", "probability": 0.8753}
-```
-
-> If you only want the ML API and not the RAG API, you can run it on port `8000` so the included client works:
->
-> ```bash
-> python3 -m uvicorn app:app --host 127.0.0.1 --port 8000 --reload
-> python3 client.py
-> ```
->
-> `client.py` needs `requests`. If it is missing, run `pip install requests`.
-
-### 6. Run the tests — Terminal 3
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-python3 -m pytest -q --ignore=tests/test_scaffold.py
-```
-
-Neo4j must be running for the graph integration tests. If Neo4j is down, those tests are skipped.
-
-> The full suite currently fails at collection because `src/ml/predict.py` is missing. Run the command above until the ML-to-agent bridge is implemented.
-
-### 7. Try graph queries directly
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-python3 -m src.graph_db.cli --list
-
-python3 -m src.graph_db.cli policy_details --param policy_id=RAG-37S-001
-
-python3 -m src.graph_db.cli training_for_department --param department=Designers
-```
-
-### 8. Stop everything
-
-Press `Ctrl+C` in each terminal running `uvicorn`.
-
-Stop Neo4j:
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-docker compose down
-```
-
-Delete the Neo4j data volume as well (destructive):
-
-```bash
-docker compose down -v
-```
-
-### Quick start after one-time setup
-
-```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-
-docker compose up -d
-python3 -m src.graph_db.seed
-python3 -m src.vector_db.ingestion --input-dir data/hr_documents
-
-# Terminal 1 — RAG API
-python3 -m uvicorn src.app.api:app --port 8000 --reload
-
-# Terminal 2 — ML API
-cd src/ml/attrition-api
-python3 -m uvicorn app:app --port 8001 --reload
+docker compose stop    # preserves seeded graph data
+docker compose down -v # removes container and data volume
 ```
 
 ---
 
 ## API reference
 
-### RAG API — port 8000
+### Unified Agent + RAG API — port 8000
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Returns `{"status": "ok"}` |
-| `POST` | `/search` | Search HR passages |
+| `POST` | `/search` | Search HR handbook passages in ChromaDB |
+| `POST` | `/chat` | Run one conversational LangGraph agent turn (with optional `session_id` and `employee_features`) |
 
 `POST /search` body:
 
@@ -645,11 +560,15 @@ python3 -m uvicorn app:app --port 8001 --reload
 }
 ```
 
-- `query` is required and must be non-empty.
-- `k` defaults to 4 and must be between 1 and 20.
-- `filters` is optional and is passed to ChromaDB.
+`POST /chat` body:
 
-Responses include passage text, source, page, metadata, and distance.
+```json
+{
+  "question": "Assess attrition risk and check PTO policies.",
+  "employee_features": {},
+  "session_id": null
+}
+```
 
 ### ML API — port 8001
 
@@ -657,9 +576,10 @@ Responses include passage text, source, page, metadata, and distance.
 |---|---|---|
 | `GET` | `/health` | Returns `{"status": "ok"}` |
 | `POST` | `/predict` | Predict attrition for one employee |
+| `POST` | `/predict/explain` | Predict attrition plus top 5 local perturbation sensitivity factors and disclaimer |
 | `POST` | `/predict/batch` | Predict attrition for a list of employees |
 
-`POST /predict` body: one employee record with all required fields, such as `Age`, `BusinessTravel`, `Department`, `JobRole`, `MonthlyIncome`, `OverTime`, `JobSatisfaction`, `WorkLifeBalance`, and the other model features. See `src/ml/attrition-api/app.py` for the full Pydantic schema or use the Swagger UI.
+`POST /predict` body: one employee record with all 30 required fields (see `src/ml/attrition-api/app.py` or `/docs` for the full Pydantic schema).
 
 Response:
 
@@ -678,10 +598,10 @@ Environment variables are loaded from `.env` by `src/utils/config.py`.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `LLM_PROVIDER` | Planned agent LLM provider | `ollama` |
-| `LLM_MODEL` | Planned agent model name | `replace-me` |
-| `LLM_API_KEY` | Planned provider API key | empty |
-| `LLM_BASE_URL` | Planned provider base URL | empty |
+| `LLM_PROVIDER` | Agent LLM provider | `google` |
+| `LLM_MODEL` | Gemini model name | `gemini-3.6-flash` |
+| `GOOGLE_API_KEY` | Google Gemini API key | empty |
+| `LLM_BASE_URL` | Optional provider base URL | empty |
 | `NEO4J_URI` | Neo4j Bolt URI | `bolt://localhost:7687` |
 | `NEO4J_USERNAME` | Neo4j username | `neo4j` |
 | `NEO4J_PASSWORD` | Neo4j password | empty |
@@ -689,55 +609,42 @@ Environment variables are loaded from `.env` by `src/utils/config.py`.
 | `CHROMA_PERSIST_DIRECTORY` | ChromaDB storage directory | `./chroma_db` |
 | `CHROMA_COLLECTION_NAME` | ChromaDB collection | `hr_documents` |
 | `CHROMA_MODEL_CACHE_DIRECTORY` | Embedding model cache | `./chroma_db/model_cache` |
-| `MAX_AGENT_ITERATIONS` | Planned agent iteration limit | `5` |
+| `MAX_AGENT_ITERATIONS` | Agent iteration limit | `5` |
 | `LOG_LEVEL` | Logging level | `INFO` |
 
-Do not commit `.env`; it is ignored by Git. The planned agent will not work until `LLM_MODEL` and any provider credentials are configured.
+Do not commit `.env`; it is ignored by Git. When `GOOGLE_API_KEY` is missing or hits a quota limit, `generation_node` falls back to a deterministic grounded summary of `tool_results`.
 
 ---
 
 ## Testing
 
-Run the available test suite:
+Run the full test suite from the repository root:
 
 ```bash
-cd "/home/nour/FCAI-H/fourth year last_dance/Sem1/Data Science/project"
-python3 -m pytest -q --ignore=tests/test_scaffold.py
+python -m pytest -v
 ```
 
-Expected current result in this environment:
+With Neo4j, ChromaDB, and `GOOGLE_API_KEY` configured, all **121 tests** pass (when external services are unavailable, conditional live integration checks skip cleanly).
 
-```text
-50 passed, 1 xfailed
-```
+Test and trace deliverables:
 
-Test areas:
+- `docs/test_logs/full_test_report.md` — full `pytest -v` results and live multi-tool agent trace
+- `docs/test_logs/graph_tests.md` & `logs/graph_tests.log` — Neo4j seeding and query logs
+- `logs/agent_iterations.log` — JSONL trace of each agent iteration, selected tool, input, and output
 
-- `tests/test_rag.py` — chunking, Markdown section parsing, ingestion, search metadata.
-- `tests/test_api.py` — RAG API health and search endpoint behavior.
-- `tests/graph/test_queries_unit.py` — registry validation, parameter validation, error mapping.
-- `tests/graph/test_queries_integration.py` — seeding, idempotency, aliases, all eight graph questions, rollback behavior.
-- `tests/graph/test_cli.py` — CLI argument parsing and structured output.
-
-Graph test outcomes are written to `logs/graph_tests.log` without query values or personal data.
-
-Full coverage run:
+Coverage run:
 
 ```bash
-python3 -m pytest --cov=src --cov-report=term-missing --ignore=tests/test_scaffold.py
+python -m pytest --cov=src --cov-report=term-missing
 ```
 
 ---
 
 ## Troubleshooting
 
-### `ModuleNotFoundError: No module named 'src.ml.predict'`
-
-Expected at the moment. The scaffold test and `src/agent/tools.py` import a module that has not been implemented. Use `--ignore=tests/test_scaffold.py` until it is added.
-
 ### `Could not connect to Neo4j`
 
-Check that the container is running and the password matches `.env`:
+Check that Docker Desktop and the Neo4j container are running and the password matches `.env`:
 
 ```bash
 docker compose ps
@@ -746,16 +653,9 @@ docker compose logs neo4j
 
 Neo4j requires a password of at least eight characters.
 
-### `Address already in use` on ports 8000 or 8001
+### Gemini `429 RESOURCE_EXHAUSTED` or `404 NOT_FOUND`
 
-Stop the existing process:
-
-```bash
-pkill -f "uvicorn src.app.api:app"
-pkill -f "uvicorn app:app"
-```
-
-Or choose another port with `--port`.
+Free-tier Gemini API keys enforce per-model daily request quotas, and older Flash aliases may be closed to new keys. Switch `LLM_MODEL` in `.env` (for example `gemini-3.5-flash-lite` or `gemini-3.7-flash`) and restart Streamlit or Uvicorn.
 
 ### ChromaDB model download is slow
 
@@ -763,15 +663,15 @@ The first ingestion downloads the MiniLM model into `chroma_db/model_cache/`. Su
 
 ### `InconsistentVersionWarning` from scikit-learn
 
-The saved MLP bundle was trained with scikit-learn 1.6.1. A newer scikit-learn version can still load it but emits a warning. For exact reproduction, use a separate environment with the pins from `src/ml/attrition-api/requirements.txt`.
+The saved MLP bundle was trained with scikit-learn 1.6.1. A newer scikit-learn version can still load it and emits a warning. For exact reproduction, use an environment matching `src/ml/attrition-api/requirements.txt`.
 
 ### Graph query returns no results
 
 Graph matching is case-insensitive and whitespace-normalized, but it only accepts known canonical names and aliases. Check available names with:
 
 ```bash
-python3 -m src.graph_db.cli --list
-python3 -m src.graph_db.cli roles_in_department --param department=Designers
+python -m src.graph_db.cli --list
+python -m src.graph_db.cli roles_in_department --param department=Designers
 ```
 
 ---
@@ -780,25 +680,18 @@ python3 -m src.graph_db.cli roles_in_department --param department=Designers
 
 ### Current limitations
 
-- The LangGraph agent is not implemented: `src/agent/graph.py` and `src/agent/nodes.py` raise `NotImplementedError`.
-- The Streamlit UI and main CLI are placeholders.
-- `src/ml/predict.py` is missing, so the agent tool wrapper cannot import the ML predictor.
-- ChromaDB chunks do not yet include `policy_id`, so the RAG-to-graph bridge is not wired end to end.
-- No LLM is configured (`LLM_MODEL=replace-me`).
 - The ML model is trained on a public IBM dataset and does not represent a real employer's workforce.
-- The handbook corpus is sample data and should not be presented as the project team's policy.
-- Training programs and retention strategies are synthetic fixtures.
-- The model predicts risk, not causes; it does not provide explanations for individual predictions.
+- When a user describes an employee in natural language with fewer than 30 fields, missing features are filled with IBM HR dataset baseline defaults (and disclosed in Limitations).
+- The handbook corpus is sample data (Basecamp/37signals) and should not be presented as an employer's official policy.
+- Training programs and retention strategies in Neo4j are synthetic fixtures, and policy-to-strategy links carry `basis: "inferred"`.
+- The model predicts statistical risk and local perturbation sensitivity, not causal proof.
 
 ### Suggested next steps
 
-1. Implement `src/ml/predict.py` using the saved bundle in `models/attrition_model/`.
-2. Implement the LangGraph nodes, routing, and tool execution.
-3. Build the Streamlit UI with source citations, uncertainty, correction, and human-review controls.
-4. Add evaluation for grounded answers and retrieval quality.
-5. Add a proper model card and data card.
-6. Expand the handbook corpus only with authorized documents.
-7. Add CI for tests and linting.
+1. Add automated retrieval/groundedness evaluation benchmarks.
+2. Add a formal Model Card and Data Card.
+3. Expand the handbook corpus only with authorized organization documents.
+4. Add CI workflows for automated linting and testing.
 
 ---
 

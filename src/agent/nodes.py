@@ -13,7 +13,7 @@ from src.app.chat_service import (
     extract_sources,
 )
 from src.ml.feature_extraction import extract_features_from_text
-from src.utils.logger import get_logger, log_agent_event
+from src.utils.logger import get_logger, log_agent_event, log_iteration_trace
 
 logger = get_logger(__name__)
 
@@ -140,6 +140,12 @@ def action_node(state: AgentState) -> dict:
         error_code=(result.get("error") or {}).get("code"),
         iteration_count=next_iteration,
         awaiting_user=awaiting_user,
+    )
+    log_iteration_trace(
+        iteration=next_iteration,
+        selected_action=tool_name,
+        tool_input=updated_features if tool_name == "ml_prediction" else args,
+        tool_output=result,
     )
 
     tool_messages = [

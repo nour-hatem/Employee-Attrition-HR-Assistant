@@ -3,3 +3,8 @@
 .\run.ps1 -Mode api      # Launch the unified FastAPI app (http://127.0.0.1:8000/docs)
 .\run.ps1 -Mode ml-api   # Launch the standalone ML API (http://127.0.0.1:8001/docs)
 .\run.ps1 -Reindex -Seed # Force re-indexing ChromaDB and re-seeding Neo4j before launching
+
+
+
+
+http://localhost:8501
