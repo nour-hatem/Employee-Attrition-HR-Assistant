@@ -26,17 +26,9 @@ def main() -> None:
         if question.lower() == "exit":
             break
 
-        if state is None:
-            state = create_initial_state(question, employee_features)
-        else:
-            state = {
-                **state,
-                "messages": state["messages"] + [HumanMessage(content=question)],
-                "iteration_count": 0,
-                "tool_results": [],
-                "final_answer": "",
-                "awaiting_user": False,
-            }
+        if state is not None:
+            employee_features = state["employee_features"]
+        state = create_initial_state(question, employee_features)
 
         state = graph.invoke(state)
         while not state["final_answer"]:

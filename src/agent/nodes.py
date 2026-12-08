@@ -89,6 +89,7 @@ GENERATION_PROMPT = (
     "- Never invent numbers, probabilities, policy details or source names.\n"
     "- If a tool failed (success false), say which tool, its error, and what could not be answered.\n"
     "- If the results do not fully answer the question, list what remains unresolved.\n"
+    "- Earlier user messages may be old questions that were already answered. Only report unresolved parts of the user's current question.\n"
     "- If there are no tool results, say no HR data was checked.\n"
     "- Keep it short. Do not add disclaimers; they are added after your answer."
 )
