@@ -2,22 +2,40 @@
 
 An HR decision-support prototype that brings together a trained attrition classifier, sample handbook retrieval, a Neo4j HR reference graph, and a Gemini-driven LangGraph agent. It is built to demonstrate how these components can be coordinated; it is not an employment decision system.
 
-## What happens when you ask a question
+## Agent workflow
 
 ```mermaid
-flowchart LR
-  U[Question + optional employee data] --> D[Gemini decision step]
-  D -->|attrition risk| M[Local MLP model]
-  D -->|policy wording| V[Chroma passage search]
-  D -->|structured HR lookup| G[Neo4j query]
-  D -->|required fields missing| A[Ask user]
-  M --> D
-  V --> D
-  G --> D
-  D -->|answer from collected results| F[Gemini answer step]
+flowchart TD
+    S([START]) --> D[decision_node<br/>Gemini chooses a tool or stops]
+    D --> R{route_after_decision}
+    R -->|AI message has tool_calls| A[action_node]
+    R -->|No tool_calls| G[generation_node]
+
+    A --> T{First tool call}
+    T -->|ml_prediction| ML[Local attrition model]
+    T -->|vector_search| V[ChromaDB retrieval]
+    T -->|graph_search| N[Registered Neo4j query]
+    T -->|ask_user| U[Create clarification prompt]
+    ML --> AR{route_after_action}
+    V --> AR
+    N --> AR
+    U --> AR
+
+    AR -->|5 actions reached| G
+    AR -->|awaiting_user| E([END: wait for user reply])
+    AR -->|otherwise| D
+    G --> E2([END: answer returned])
 ```
 
-The agent takes one action per iteration and stops after five actions. Employee features can come from an attached/CLI JSON record or from explicitly stated values parsed from the question. For an attrition request, the model requires 30 fields (23 numeric, 7 categorical); missing fields trigger clarification. The serialized model returns a label and probability, not causal explanations or feature attributions.
+`decision_node` asks Gemini for the next tool call. The model proposes a tool and arguments; `action_node` executes the selected backend function. It runs only the first call when Gemini returns multiple calls in one response; additional calls are marked skipped. Later iterations can execute further tools based on earlier results.
+
+`route_after_decision` checks whether the latest AI message contains tool calls. Without them, the graph goes straight to answer generation. After an action, `route_after_action` sends the graph to generation at the five-action limit, ends the invocation if `awaiting_user` is set, or returns to the decision step. The limit is the `MAX_ITERATIONS = 5` constant in `src/agent/state.py`.
+
+When the graph ends with `awaiting_user`, the CLI or chat displays the prompt. The next user reply resumes the saved conversation state, adds supplied fields, and invokes the graph again. The graph does not stay running while waiting. For other questions, the decision step may select one or more tools over successive iterations; it does not automatically call every data source.
+
+The four tools are `ml_prediction` (runs the local predictor using employee features in graph state), `vector_search` (returns matching document passages and metadata), `graph_search` (validates and runs a registered Neo4j query), and `ask_user` (returns a prompt without calling a data service). The final `generation_node` asks Gemini to answer from collected tool results and their source/limitation metadata.
+
+Employee features can come from an attached/CLI JSON record or from explicitly stated values parsed from the question. For an attrition request, the model requires 30 fields (23 numeric, 7 categorical); missing fields trigger clarification. The serialized model returns a label and probability, not causal explanations or feature attributions.
 
 The three information stores have distinct roles:
 
