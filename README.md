@@ -74,3 +74,13 @@ Run the test suite (saved verbose output is in `logs/test_results.txt`):
 - The HR handbook content (Basecamp) is sample data, not an employer's real policy.
 - Attrition predictions are risk signals, not hiring, firing, or promotion decisions.
 - History is kept in-memory only within one question (between `ask_user` and the user's reply) and reset on each new question (keeping `employee_features`); `decision_node` and `generation_node` share `get_llm()`.
+
+## Chat interface
+
+From the repository root, launch the chat with the project dependencies installed:
+
+```powershell
+python -m uvicorn src.app.api:app --reload
+```
+
+Open http://127.0.0.1:8000/ in your browser. The opening conversation is an illustrative example. Send a question to run the configured agent. Use the paperclip to attach an employee feature record such as `examples/employee.json`. Conversation settings let you start fresh and clear the current employee context.

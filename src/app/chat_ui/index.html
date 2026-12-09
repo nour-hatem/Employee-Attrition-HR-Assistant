@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Attrition assistant</title>
+  <link rel="icon" href="bridge.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="viewport">
+    <main>
+      <header>
+        <img src="bridge.svg" alt="" class="brand">
+        <div>
+          <div class="eyebrow">People insights</div>
+          <h1>Attrition assistant</h1>
+        </div>
+        <button id="settings" class="square" aria-label="Conversation settings"
+                aria-expanded="false" aria-controls="preferences" data-icon="settings"></button>
+        <div id="preferences" hidden>
+          <button id="reset">Start a new conversation</button>
+        </div>
+      </header>
+      <div class="workspace">
+        <i></i> Private HR workspace <span>·</span><span>Context stays in this conversation</span>
+      </div>
+      <div class="section-label"><span id="section">Example conversation</span></div>
+      <section id="history" aria-label="Conversation" aria-live="polite"></section>
+      <div id="suggestions"></div>
+      <form id="composer">
+        <button type="button" id="attach" aria-label="Attach employee JSON"
+                title="Attach employee JSON" data-icon="attach"></button>
+        <textarea id="question" rows="2" aria-label="Your question"
+                  placeholder="Ask about an employee, team, or pattern…"></textarea>
+        <div class="toolbar">
+          <span class="hint">Shift + Enter for a new line</span>
+          <button id="send" aria-label="Send message" title="Send message" data-icon="arrow"></button>
+        </div>
+      </form>
+      <input type="file" accept=".json,application/json" id="file" hidden>
+      <div id="attachment" role="status"></div>
+      <footer><span data-icon="lock"></span>Keep sensitive details to the minimum needed.</footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
