@@ -83,4 +83,4 @@ From the repository root, launch the chat with the project dependencies installe
 python -m uvicorn src.app.api:app --reload
 ```
 
-Open http://127.0.0.1:8000/ in your browser. The opening conversation is an illustrative example. Send a question to run the configured agent. Use the paperclip to attach an employee feature record such as `examples/employee.json`. Conversation settings let you start fresh and clear the current employee context.
+Open http://127.0.0.1:8000/ in your browser. Choose a starter question on the welcome screen or write your own, then send it to run the configured agent. Use the paperclip to attach an employee feature record such as `examples/employee.json`. Conversation settings let you start fresh and clear the current employee context.

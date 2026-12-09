@@ -1,5 +1,4 @@
 """Browser chat endpoints for the existing HR agent."""
-import json
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -7,6 +6,7 @@ from threading import Lock
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from src.ml.feature_extraction import parse_employee_message
 
 router = APIRouter()
 
@@ -49,6 +49,8 @@ def summarize(state):
         elif call["tool"] == "graph_search":
             sources["Neo4j"] = f"Matching graph records: {len(data['results'])}"
     answer["sources"] = list(sources.items())
+    if state.get("employee_features") and any(call["tool"] == "ml_prediction" for call in state["tool_results"]):
+        answer["employee_features"] = state["employee_features"]
     if state["awaiting_user"]:
         answer["text"] = state["tool_results"][-1]["result"]["data"]["question"]
     return answer
@@ -66,12 +68,7 @@ def respond(request: ChatRequest, conversation: Conversation):
     features = attached if attached is not None else (previous or {}).get("employee_features", {})
     if previous and previous["awaiting_user"]:
         if attached is None:
-            try:
-                fields = json.loads(question)
-            except ValueError:
-                fields = None
-            if isinstance(fields, dict):
-                features = {**features, **fields}
+            features = {**features, **parse_employee_message(question)}
         state = {**previous, "messages": [*previous["messages"], HumanMessage(content=question)],
                  "employee_features": features, "awaiting_user": False}
     else:
