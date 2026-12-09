@@ -1,6 +1,8 @@
 """Lazy-loading, error-safe attrition prediction wrapper for the agent."""
 from __future__ import annotations
 
+from math import isfinite
+
 _predictor = None
 
 
@@ -39,6 +41,25 @@ def predict_attrition(employee: dict) -> dict:
                     "code": "missing_features",
                     "message": "Missing required employee features.",
                     "missing_fields": missing,
+                },
+            }
+
+        invalid = []
+        for field in predictor.NUMERICAL:
+            try:
+                if isfinite(float(employee[field])):
+                    continue
+            except (TypeError, ValueError, OverflowError):
+                pass
+            invalid.append(field)
+        if invalid:
+            return {
+                "success": False,
+                "data": None,
+                "error": {
+                    "code": "invalid_features",
+                    "invalid_fields": invalid,
+                    "message": f"Cannot calculate attrition risk. Enter a finite number for: {', '.join(invalid)}.",
                 },
             }
 

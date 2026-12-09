@@ -6,6 +6,7 @@ from typing import Annotated, TypedDict
 
 from langchain_core.messages import AnyMessage, HumanMessage
 from langgraph.graph import add_messages
+from src.ml.feature_extraction import parse_employee_message
 
 MAX_ITERATIONS = 5
 
@@ -27,7 +28,7 @@ def create_initial_state(
         "messages": [HumanMessage(content=question)],
         "tool_results": [],
         "iteration_count": 0,
-        "employee_features": dict(employee_features or {}),
+        "employee_features": {**(employee_features or {}), **parse_employee_message(question)},
         "final_answer": "",
         "awaiting_user": False,
     }

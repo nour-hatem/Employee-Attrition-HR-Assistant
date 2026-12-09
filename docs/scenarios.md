@@ -42,16 +42,15 @@ Model output varies slightly between runs, so check the tools used and the groun
 ## 5. Invalid Input (`--employee-json examples/employee_invalid.json`)
 - **Command**: `.venv\Scripts\python.exe -m src.app.cli --employee-json examples/employee_invalid.json`
 - **Question**: `What is this employee's attrition risk?`
-- **JSON>** *(only if `ask_user` triggers)*: `no`
-- **Expected tools**: `ml_prediction` (`tool_error`)
-- **Check**: No crash; the answer names `ml_prediction` and its failure (`Prediction failed.`).
+- **Expected tools**: `ml_prediction` (`invalid_features`)
+- **Check**: The answer identifies `Age` as needing a numeric value. The CLI returns to `Question:` without requesting the entire record again.
 
 ## 6. Iteration Limit (5 actions)
 - **Command**: `.venv\Scripts\python.exe -m src.app.cli --employee-json examples/employee.json`
 - **Question**: `Check this employee's attrition risk, search the handbook separately for vacation, sick time, parental leave, sabbatical, and moonlighting, and check training programs for the Sales department.`
 - **JSON>**: *(not shown)*
 - **Expected tools**: 5 actions across `ml_prediction`, `vector_search`, `graph_search`
-- **Check**: Iteration log has 5 entries and the answer includes `Note: the agent reached the limit of 5 actions before resolving this question.`.
+- **Check**: The iteration log has 5 entries and the answer includes `Note: the agent reached the limit of 5 actions.` Any outstanding requests are identified separately from this limit notice.
 
 ## 7. Two Questions in One Session (fresh state per question)
 - **Command**: `.venv\Scripts\python.exe -m src.app.cli --employee-json examples/employee.json`

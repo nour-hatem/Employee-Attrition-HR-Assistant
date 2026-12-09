@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage
 
 from src.agent.graph import build_graph
 from src.agent.state import create_initial_state
+from src.ml.feature_extraction import parse_employee_message
 
 
 def main() -> None:
@@ -35,13 +36,7 @@ def main() -> None:
             prompt = state["tool_results"][-1]["result"]["data"]["question"]
             print(prompt)
             reply = input("JSON> ")
-            updated_features = state["employee_features"]
-            try:
-                parsed = json.loads(reply)
-                if isinstance(parsed, dict):
-                    updated_features = {**updated_features, **parsed}
-            except json.JSONDecodeError:
-                pass
+            updated_features = {**state["employee_features"], **parse_employee_message(reply)}
             state = {
                 **state,
                 "messages": state["messages"] + [HumanMessage(content=reply)],

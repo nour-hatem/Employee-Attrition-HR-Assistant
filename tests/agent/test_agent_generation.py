@@ -68,7 +68,7 @@ def test_generation_node_passes_failed_result_json(monkeypatch):
     assert "retrieval_failed" in prompt_text
 
 
-def test_generation_node_includes_unresolved_note_at_max_iterations():
+def test_generation_node_reports_action_limit_without_claiming_incomplete():
     state = {
         **create_initial_state("Looping question"),
         "iteration_count": MAX_ITERATIONS,
@@ -76,6 +76,7 @@ def test_generation_node_includes_unresolved_note_at_max_iterations():
 
     out = generation_node(state)
 
+    assert "before resolving" not in out["final_answer"]
     assert out["final_answer"] == (
         f"Fake grounded answer.\n\n{UNRESOLVED_NOTE}\n{RESPONSIBLE_USE_NOTE}\n{SAMPLE_DATA_NOTE}"
     )

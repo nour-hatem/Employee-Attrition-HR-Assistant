@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Attrition assistant</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem('hr-chat-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.style.colorScheme = saved;
+    } catch { /* Use the device preference when storage is unavailable. */ }
+  </script>
   <link rel="icon" href="bridge.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -16,19 +23,33 @@
           <div class="eyebrow">People insights</div>
           <h1>Attrition assistant</h1>
         </div>
+        <button id="toggle-theme" class="square" type="button" aria-label="Switch theme"></button>
         <button id="settings" class="square" aria-label="Conversation settings"
                 aria-expanded="false" aria-controls="preferences" data-icon="settings"></button>
         <div id="preferences" hidden>
+          <label class="theme-control">Appearance
+            <select id="theme">
+              <option value="system">Use device setting</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
           <button id="reset">Start a new conversation</button>
         </div>
       </header>
       <div class="workspace">
         <i></i> Private HR workspace <span>·</span><span>Context stays in this conversation</span>
       </div>
-      <div class="section-label"><span id="section">Example conversation</span></div>
+      <section id="welcome" aria-labelledby="welcome-title">
+        <h2 id="welcome-title">Hello. How can I help?</h2>
+        <p>Describe an employee, explore a handbook policy, or ask about your team.</p>
+        <blockquote>“A score can start a conversation. Listening tells you where to go next.”</blockquote>
+      </section>
+      <div id="section" class="section-label" hidden>Conversation</div>
       <section id="history" aria-label="Conversation" aria-live="polite"></section>
       <div id="suggestions"></div>
       <form id="composer">
+        <div id="attachment" role="status"></div>
         <button type="button" id="attach" aria-label="Attach employee JSON"
                 title="Attach employee JSON" data-icon="attach"></button>
         <textarea id="question" rows="2" aria-label="Your question"
@@ -39,7 +60,6 @@
         </div>
       </form>
       <input type="file" accept=".json,application/json" id="file" hidden>
-      <div id="attachment" role="status"></div>
       <footer><span data-icon="lock"></span>Keep sensitive details to the minimum needed.</footer>
     </main>
   </div>

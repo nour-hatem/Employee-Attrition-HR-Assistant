@@ -52,6 +52,21 @@ def test_decision_node_returns_no_tool_reply():
     assert out == {"messages": [expected]}
 
 
+def test_invalid_prediction_does_not_prompt_for_missing_record():
+    state = create_initial_state("What is this employee's risk?")
+    state["tool_results"] = [{
+        "tool": "ml_prediction", "args": {},
+        "result": {"success": False, "data": None, "error": {"code": "invalid_features"}},
+    }]
+    ask = AIMessage(content="", tool_calls=[
+        {"name": "ask_user", "args": {"question": "Provide the record."}, "id": "c2"}
+    ])
+    with patch("src.agent.nodes.get_llm", return_value=_FakeLLM(reply=ask)):
+        reply = decision_node(state)["messages"][0]
+
+    assert reply.tool_calls == []
+
+
 def test_decision_node_handles_llm_exception_without_leaking_error():
     fake = _FakeLLM(exc=RuntimeError("SECRET_API_KEY_LEAK"))
 
