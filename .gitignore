@@ -153,6 +153,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.venv[0-9]*/
 env/
 venv/
 ENV/

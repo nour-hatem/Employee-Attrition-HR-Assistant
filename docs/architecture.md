@@ -1,19 +1,19 @@
-# Architecture
-
 ```mermaid
-flowchart LR
-    U[Employee / HR user] --> UI[CLI or Streamlit]
-    UI --> A[LangGraph agent]
-    A --> R{Conditional routing}
-    R --> ML[ML classifier]
-    R --> RAG[ChromaDB retrieval]
-    R --> G[Neo4j graph]
-    ML --> S[Shared state]
-    RAG --> S
-    G --> S
-    S --> A
-    A --> F[Grounded response + sources + limitations]
-    F --> UI
+flowchart TD
+    CLI[CLI: src/app/cli.py - fresh state per question, prints log] -->|new question keeps employee_features| START[START]
+    START --> D[decision_node]
+    D --> R1{route_after_decision}
+    R1 -->|tool_calls| A[action_node]
+    R1 -->|no tool_calls| G[generation_node]
+    A --> ML[ml_prediction]
+    A --> VS[vector_search]
+    A --> GS[graph_search]
+    A --> AU[ask_user]
+    A -.->|append 4 fields| LOG[logs/agent_iterations.jsonl]
+    A --> R2{route_after_action}
+    R2 -->|count under 5| D
+    R2 -->|count >= 5| G
+    R2 -->|awaiting_user| END[END]
+    G --> END
+    END -.->|ask_user reply continues state| CLI
 ```
-
-The agent must stop early when it has enough evidence and must never exceed five iterations. Tool failures are returned as structured results so the assistant can explain what remains unresolved.

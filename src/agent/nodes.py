@@ -13,10 +13,11 @@ LOG_PATH = Path("logs/agent_iterations.jsonl")
 
 DECISION_PROMPT = (
     "You are the decision step of an HR assistant agent. Each turn, choose exactly one next action or stop.\n"
-    "- ml_prediction: attrition risk of the current employee. Use it only when the question is about this employee's attrition risk. If its result has error code missing_features, call ask_user with the missing_fields from that result.\n"
-    "- vector_search: HR policy and handbook text.\n"
+    "- ml_prediction: attrition risk of the current employee. Always call ml_prediction FIRST for attrition-risk questions (employee features may already be loaded in application state). Only call ask_user AFTER ml_prediction returns error code missing_features.\n"
+    "- vector_search: HR policy and handbook text. If a retrieved document includes a policy_id (e.g. RAG-37S-###), you can pass it to graph_search(question_type='policy_details', parameters={'policy_id': ...}) to inspect linked benefits and retention strategies.\n"
     "- graph_search: relationships between roles, departments, benefits, training and policies.\n"
-    "- ask_user: only when required information is missing.\n"
+    "- ask_user: ONLY when a tool returned missing_features or when a specific lookup genuinely cannot proceed without clarification. NEVER call ask_user for greetings, small talk, or general questions (like 'hi' or 'what can you do?')—for those, stop immediately without calling any tool.\n"
+    "For HR policy, handbook, department, role, benefit, or training questions, call vector_search or graph_search directly instead of ask_user.\n"
     "To stop, reply without calling a tool and without writing the answer; a separate step writes it.\n"
     "Use previous tool results (JSON with success, data, error) before choosing. Never repeat a call that already failed with the same arguments. Stop as soon as the results answer the question or no tool fits."
 )
@@ -31,6 +32,11 @@ def decision_node(state: AgentState) -> dict:
         )
     except Exception:
         reply = AIMessage(content="The decision model is unavailable.")
+    results = state.get("tool_results", [])
+    if results and reply.tool_calls and reply.tool_calls[0]["name"] == "ask_user":
+        last = results[-1]
+        if last["tool"] == "ml_prediction" and (last["result"].get("error") or {}).get("code") == "invalid_features":
+            reply = AIMessage(content="Report the invalid employee fields.")
     return {"messages": [reply]}
 
 
@@ -85,14 +91,18 @@ def action_node(state: AgentState) -> dict:
 
 
 GENERATION_PROMPT = (
-    "You are the answer step of an HR assistant agent. Answer the user's latest question using only the tool results JSON you are given.\n"
-    "- Never invent numbers, probabilities, policy details or source names.\n"
-    "- If a tool failed (success false), say which tool, its error, and what could not be answered.\n"
-    "- If the results do not fully answer the question, list what remains unresolved.\n"
-    "- If there are no tool results, say no HR data was checked.\n"
-    "- Keep it short. Do not add disclaimers; they are added after your answer."
+    "You are the response generation step of a human-centered HR assistant.\n"
+    "Write a clear, concise answer grounded strictly in the provided tool_results, sources, and limitations JSON.\n"
+    "Rules:\n"
+    "1. Never invent policies, entities, employee attributes, or causal explanations.\n"
+    "2. If the user sent a greeting or asked what you can do (and tool_results is empty), reply politely and briefly explain your capabilities (attrition risk prediction from loaded employee features, HR handbook search, and knowledge graph queries for departments, roles, benefits, training, and retention strategies) without inventing any HR data or policies.\n"
+    "3. If ml_prediction succeeded, report the predicted attrition label, probability, and top_factors (if present) as a statistical risk signal for supportive human review—never as causal proof or an automated employment decision.\n"
+    "4. Cite RAG documents by source, section, page (if present), and policy_id (if present). Cite Graph HRPolicy records by policy_id, title, source_file, and section_heading.\n"
+    "5. Respect data boundaries: note when retrieved handbook passages are sample Basecamp/37signals data, when graph training programs or retention strategies are synthetic fixtures, when SUPPORTS links have basis='inferred', and that graph benefits are company-wide.\n"
+    "6. If any tool failed or returned empty results, state what remains unresolved.\n"
+    "7. End with brief 'Sources' and 'Limitations' sections when applicable."
 )
-UNRESOLVED_NOTE = f"Note: the agent reached the limit of {MAX_ITERATIONS} actions before resolving this question."
+UNRESOLVED_NOTE = f"Note: the agent reached the limit of {MAX_ITERATIONS} actions."
 RESPONSIBLE_USE_NOTE = "Responsible use: the attrition prediction is a risk signal, not a hiring, firing or promotion decision."
 SAMPLE_DATA_NOTE = "Data note: the HR handbook content (Basecamp) is sample data."
 

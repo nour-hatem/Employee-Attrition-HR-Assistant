@@ -1,7 +1,7 @@
 """Tests for the CLI entry point."""
 import json
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 from src.agent.graph import build_graph
 from src.agent.nodes import RESPONSIBLE_USE_NOTE, SAMPLE_DATA_NOTE
@@ -124,3 +124,38 @@ def test_cli_no_tool_omits_iteration_log(monkeypatch, capsys):
     cli.main()
     out = capsys.readouterr().out
     assert "Iteration log:" not in out
+
+
+class _FakeLLM:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        self.calls.append(messages)
+        return self.replies.pop(0)
+
+
+def test_cli_second_question_drops_first_question(monkeypatch):
+    fake = _FakeLLM(
+        [
+            AIMessage(content=""),
+            AIMessage("Answer 1."),
+            AIMessage(content=""),
+            AIMessage("Answer 2."),
+        ]
+    )
+    monkeypatch.setattr("src.agent.nodes.get_llm", lambda: fake)
+    inputs = iter(["first question text", "second question text", "exit"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    monkeypatch.setattr("sys.argv", ["cli"])
+
+    cli.main()
+
+    gen_human = fake.calls[3][1]
+    assert isinstance(gen_human, HumanMessage)
+    assert "second question text" in gen_human.content
+    assert "first question text" not in gen_human.content

@@ -88,6 +88,14 @@ def test_predict_attrition_catches_internal_error():
     }
 
 
+def test_invalid_age_identifies_supplied_field_to_correct():
+    result = predict_attrition({**SYNTHETIC_EMPLOYEE, "Age": "abc"})
+
+    assert result["error"]["code"] == "invalid_features"
+    assert result["error"]["invalid_fields"] == ["Age"]
+    assert result["data"] is None
+
+
 def test_ml_prediction_adapter_handles_exception():
     with patch("src.agent.tools.predict_attrition", side_effect=RuntimeError("boom")):
         result = run_ml_prediction({})
