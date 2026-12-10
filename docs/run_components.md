@@ -72,13 +72,13 @@ The provided invalid-input example can be run with:
 python -m src.app.cli --employee-json examples/employee_invalid.json
 ```
 
-The repository also includes an optional standalone prediction API. It is independent of the agent tool path and uses port `8001` below to avoid the main app's default port:
+The repository also includes an optional standalone prediction API. It is independent of the agent tool path and defaults to port `8000`:
 
 ```powershell
-python -m uvicorn app:app --app-dir src/ml/attrition-api --host 127.0.0.1 --port 8001 --reload
+python -m uvicorn app:app --app-dir src/ml/attrition-api --host 127.0.0.1 --port 8000 --reload
 ```
 
-Open <http://127.0.0.1:8001/docs> for `/health`, `/predict`, and `/predict/batch`. The API requires a complete employee record and validates field names and values.
+Open <http://127.0.0.1:8000/docs> for `/health`, `/predict`, and `/predict/batch`. The API requires a complete employee record and validates field names and values. The standalone service and main application both default to port `8000`; run them separately or change the main app's Uvicorn port. The standalone client currently targets port `8000`.
 
 ## 4. Agent CLI
 

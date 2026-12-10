@@ -21,7 +21,10 @@ The project is intended for developers and technical evaluators exploring an AI 
 - [Human-in-the-loop behavior](#human-in-the-loop-behavior)
 - [Testing](#testing)
 - [Limitations and future improvements](#limitations-and-future-improvements)
+- [Current audit reports](#current-audit-reports)
 - [Related documentation](#related-documentation)
+
+> **Current audit status:** the assistant components have useful tested paths, but the official NLU course brief requires LoRA fine-tuning of the selected base LLM. This repository contains no LoRA implementation or run. The Cover Sheet compliance audit therefore concludes **not ready for final submission**. See [the evidence-based audit summary](docs/current_audit_summary.md).
 
 ## Capabilities and boundaries
 
@@ -152,7 +155,7 @@ The LLM selects a query type and proposes parameters. The backend rejects unknow
 | Main use case | Find relevant HR document passages | Explore HR entities and relationships |
 | Retrieved information | Matching text chunks and source metadata | Connected entities and graph records |
 
-These stores do not contain identical data structures. A policy can appear as text chunks in ChromaDB and as an `HRPolicy` node with properties and relationships in Neo4j. A shared `policy_id` such as `RAG-37S-001` could connect corresponding records, but the current document ingestion does **not** attach registry policy IDs to chunk metadata automatically. The graph’s `policy_details` lookup accepts a known ID; the end-to-end bridge requires that ID to be supplied through document metadata or another integration step.
+These stores do not contain identical data structures. A policy can appear as text chunks in ChromaDB and as an `HRPolicy` node with properties and relationships in Neo4j. A shared `policy_id` such as `RAG-37S-001` connects the two when present. In this workspace, the ignored local Chroma index has IDs on 122 of 186 records, representing 35 of the 36 registry IDs; those records' source, section, and title metadata match the registry. However, the checked-in ingestion code does not read the policy registry or add those fields. Re-running ingestion from the checked-in code will remove the IDs, and a fresh clone does not include the ignored `chroma_db/` directory. This bridge is therefore present in the local persisted data but is not reproducible from the current source.
 
 ```mermaid
 flowchart TD
@@ -170,7 +173,7 @@ The shared ID identifies corresponding policy information; it does not make the 
 
 ## Attrition prediction
 
-The bundled model is a scikit-learn `MLPClassifier` with a 51-feature input, one hidden layer of 5 ReLU units, and a logistic output for the `No`/`Yes` classes. The serialized bundle includes the model, scaler, categorical encoder, label encoder, and ordered feature names. The model was trained from the IBM HR Analytics attrition data in `data/ml/`; the training workflow is documented in the notebook under `src/ml/`.
+The bundled model is a scikit-learn `MLPClassifier` with a 51-feature input, one hidden layer of 5 ReLU units, and a logistic output for the `No`/`Yes` classes. The serialized bundle includes the model, scaler, categorical encoder, label encoder, and ordered feature names. The model was trained from the IBM HR Analytics attrition data in `data/ml/`; the training workflow is documented in the notebook under `src/ml/`. It is a conventional classifier, not a pretrained LLM and not a LoRA fine-tuned model.
 
 The 30 input fields comprise 23 numeric fields (including age, income, satisfaction ratings, tenure, and work history) and 7 categorical fields (`BusinessTravel`, `Department`, `EducationField`, `Gender`, `JobRole`, `MaritalStatus`, and `OverTime`). `src/ml/feature_extraction.py` accepts known JSON keys or extracts a supported subset of explicitly stated values from text. Missing or invalid numeric features produce structured errors. It does not infer absent values.
 
@@ -183,6 +186,8 @@ Prediction lifecycle:
 5. The tool returns `{ "success": true, "data": { "attrition": "Yes|No", "probability": 0.0 }, "error": null }`, with probability rounded to four decimals.
 
 The bundled predictor returns a class and probability only. It does not return feature attributions or causal explanations. The optional standalone FastAPI service in `src/ml/attrition-api/app.py` exposes `/health`, `/predict`, and `/predict/batch`; the conversational agent invokes the local Python predictor directly and does not call that HTTP service.
+
+The notebook contains a **baseline MLP versus hyperparameter-tuned MLP** comparison on a 70/30 split (441 test rows), not a base-LLM versus LoRA comparison. Its saved outputs report: accuracy 84.81% vs. 82.54%; attrition-class precision 52.38% vs. 46.53%; recall 47.14% vs. 67.14%; F1 49.62% vs. 54.97%; ROC AUC 0.8071 vs. 0.8337; and average precision 0.5150 vs. 0.6232. The notebook includes confusion-matrix, ROC, and precision-recall plots. These are notebook outputs, not a rerun in this audit environment. The notebook also fits its one-hot encoder before the train/test split and applies SMOTE before cross-validation, which can leak validation-fold information. Its dataset path and several training/plotting dependencies are not configured for a clean repository-root run.
 
 ## LLM configuration
 
@@ -307,10 +312,10 @@ Open <http://127.0.0.1:8000/> for the chat UI, or <http://127.0.0.1:8000/docs> f
 The optional standalone ML API uses the same root environment and model bundle:
 
 ```bash
-python -m uvicorn app:app --app-dir src/ml/attrition-api --host 127.0.0.1 --port 8001 --reload
+python -m uvicorn app:app --app-dir src/ml/attrition-api --host 127.0.0.1 --port 8000 --reload
 ```
 
-It serves `/health`, `/predict`, and `/predict/batch`; it is independent of the agent tool path. It also has a separate dependency list in `src/ml/attrition-api/requirements.txt` if installing it outside the main environment.
+It serves `/health`, `/predict`, and `/predict/batch`; it is independent of the agent tool path. The bundled client is hard-coded to port 8000. The main app also defaults to port 8000, so run only one of these services on that port at a time; move the main app to another port if both must run concurrently. The ML API has a separate dependency list in `src/ml/attrition-api/requirements.txt` if installing it outside the main environment.
 
 ### Run tests
 
@@ -367,30 +372,44 @@ The CLI prints the prompt and accepts a JSON or supported text reply at `JSON>`,
 
 Tests are organized under `tests/agent/`, `tests/app/`, `tests/graph/`, `tests/llm/`, `tests/ml/`, and `tests/rag/`. They cover workflow routing, tool result handling, clarification and continuation, application APIs/CLI, graph query validation and seeding, model preprocessing and API response validation, and document chunking/ingestion/retrieval. Some tests use scripted model responses; the Gemini smoke test depends on credentials and external service availability. Graph integration tests require Neo4j.
 
-The repository includes a full-suite run record in `logs/test_results.txt` (109 tests passed on the recorded Windows environment) and graph integration evidence in [`docs/test_logs/graph_tests.md`](docs/test_logs/graph_tests.md). I also ran `python -m pytest -q` while preparing this README; the current workspace reported **97 passed, 16 skipped, and 7 warnings in 10.40 seconds**. The skipped tests depend on external services or optional configuration. Test availability can vary with environment and services.
+Current audit execution is documented in [`docs/test_report.md`](docs/test_report.md). In this workspace, `python -m pytest --collect-only -q` collected **113** tests. The non-destructive run `python -m pytest -q -m 'not integration'` reported **96 passed, 2 skipped, 15 deselected, and 7 warnings**. Neo4j is unavailable, and the marked integration suite includes tests that reset/reseed graph data, so it was not run. `logs/test_results.txt` and `docs/test_logs/graph_tests.md` are historical runs and do not describe the current collection.
 
 ## Limitations and future improvements
 
 ### Confirmed limitations
 
 - The checked-in handbook corpus is Basecamp/37signals sample content and must not be represented as the reader’s employer policy. Training programs and retention strategies are marked synthetic.
-- Vector ingestion does not map chunks to `docs/rag-policy-sections.json`; it does not attach `policy_id` values automatically. The cross-store ID relationship is possible only when IDs are supplied in chunk metadata or through another integration.
-- Graph policy-to-retention-strategy `SUPPORTS` edges are assigned by cycling through the strategy list, not by semantic matching. Their `basis` is explicitly `inferred`.
-- The checked-in graph fixtures have five handbook training programs connected to strategies, while the seed builder creates three additional synthetic training programs for the ML dataset departments without `SUPPORTS` edges.
-- The shared `Manager` role occurs in multiple ML dataset department/role pairs and is connected to a synthetic program for each department. Since `training_for_department` follows department → role → program, querying any department linked to `Manager` can return training seeded for another department.
-- Department `GOVERNED_BY` links are created only for the five handbook department title sources mapped in the seed builder. Dataset departments do not receive career policy links; `policies_for_department` can still return company-wide benefit policies.
-- Alias coverage is finite and dataset aliases are not mapped by default. Unrecognized variants can fail to match graph entities.
-- The model provides no feature-level explanation or causal account, and no model evaluation metrics are published here. Treat probabilities as model outputs, not causes or employment recommendations.
+- The local Chroma index is ignored by Git. While the inspected workspace index contained 122 policy-tagged chunks, the current ingestion pipeline does not create policy metadata and one ID (`RAG-37S-031`) was absent. A fresh index cannot currently provide the policy ID bridge.
+- The current seed builder maps policy-to-retention-strategy `SUPPORTS` edges by cycling through the strategy list, not by semantic matching. Their `basis` is marked `inferred`.
+- The three ML-vocabulary training programs have no `SUPPORTS` strategy edges. More importantly, all three departments share one `Manager` node, which recommends all three programs. Since `training_for_department` follows department → role → program, generated query paths for Sales, Research & Development, and Human Resources include all three programs.
+- Seeded department `GOVERNED_BY` links include department title policies only. `RAG-37S-025` through `RAG-37S-028` from the general career guide are not linked to departments, so `policies_for_department` omits those career policies. Dataset departments also have no career-policy links.
+- The alias map lacks common abbreviations such as `HR` and `R&D`. Matching is case-insensitive and parameters are whitespace-normalized, but unknown aliases return a successful empty result.
+- The model does have notebook evaluation outputs (baseline and tuned MLP) but no base-LLM/LoRA evaluation. The checked-in notebook has preprocessing leakage risks and is not reproducible from a clean root environment without path/dependency adjustments.
+- The model artifact was created with scikit-learn 1.6.1; this workspace runs scikit-learn 1.9.0. Loading and predictions worked, but emitted compatibility warnings. The root requirements do not pin scikit-learn.
+- Chat conversation state is held in process memory for up to one hour. The API has no authentication, authorization, or rate limiting. Do not expose it to untrusted networks.
+- Agent JSONL logs are appended to a Git-tracked file. They omit the employee feature dictionary for `ml_prediction`, but store tool inputs and outputs (including user-derived search/clarification text and retrieved chunks) without redaction.
 - `MAX_AGENT_ITERATIONS` in the environment-backed config does not currently control the workflow; the limit is the constant in agent state.
+
+The official NLU project brief requires fine-tuning the selected base model with LoRA and evaluating the same base model before and after fine-tuning. No LoRA code, adapter, training run, or comparison is present in this repository. The MLP results above do not satisfy that requirement. See the [Cover Sheet compliance checklist](docs/compliance_audit.md) and [previous issues verification](docs/previous_issues_audit.md).
 
 ### Potential improvements
 
 - Replace inferred graph edges with reviewed, semantically grounded mappings and resolve the shared-role training query issue.
 - Expand and validate entity aliases and graph query coverage.
-- Add an explicit policy registry-to-document ingestion mapping for `policy_id` metadata.
+- Make policy ID metadata generation part of the checked-in ingestion pipeline and verify a clean re-index.
 - Evaluate retrieval quality and consider reranking with measured quality criteria.
+- Rework the dataset training graph so department recommendations do not traverse a shared role into other departments; connect strategies only where supported by explicit or reviewed domain mappings.
+- Revisit evaluation leakage and make model training reproducible from the documented environment.
 - Consider controlled Text-to-Cypher only with strict validation and authorization if arbitrary query generation becomes a requirement; it is not implemented now.
 - Expand integration tests and add operational monitoring and observability.
+
+## Current audit reports
+
+- [Current audit summary and prioritized findings](docs/current_audit_summary.md)
+- [Official Cover Sheet compliance checklist](docs/compliance_audit.md)
+- [Previous issues verification](docs/previous_issues_audit.md)
+- [Current test report](docs/test_report.md)
+- [Updated architecture diagrams](docs/architecture.md)
 
 ## Related documentation
 
