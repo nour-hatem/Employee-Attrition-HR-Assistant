@@ -59,7 +59,7 @@ These are separate checks, not pytest counts:
 - Queried the existing local Chroma collection read-only. It contained 186 records with 384-dimensional embeddings; a sample semantic query returned passages and source metadata.
 - Ran a live agent question about paid time off using Gemini and the local Chroma collection, with the iteration log directed to a temporary directory. The actual tool sequence was `vector_search` (success, two retrieved records) followed by `graph_search` (failure because Neo4j was unavailable); the generation node still returned an answer with a Sources section and the fixed notes. This validates the real decision/action/second-decision/generation path and graceful graph-tool failure, but not successful cross-store grounding or factual accuracy of the generated answer. The temporary log was removed; the tracked log was not changed.
 - Attempted a read-only Neo4j connection. It failed because no server was listening at the configured local Bolt address. No seed/reset command was run.
-- Inspected existing `logs/agent_iterations.jsonl`; its records are historical workspace output, not a fresh agent run performed for this audit.
+- Inspected the tracked `logs/agent_iterations.jsonl`; its existing records are historical workspace output and the tracked file was left unchanged. The fresh live agent run described above wrote to a temporary log that was removed afterward.
 
 ## Test coverage classification
 
