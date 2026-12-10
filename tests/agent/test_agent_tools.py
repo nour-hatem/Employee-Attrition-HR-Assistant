@@ -18,7 +18,7 @@ from src.agent.tools import (
 from src.graph_db.connection import GraphConnectionError
 from src.graph_db.queries import list_question_types
 from src.ml import predictor
-from src.ml.predict import predict_attrition
+from src.ml.predict import CORE_REQUIRED_FEATURES, predict_attrition
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -214,3 +214,60 @@ def test_ml_prediction_tool_direct_invoke_returns_state_error():
             "message": "Employee features come from the application state.",
         },
     }
+
+
+def test_predict_attrition_with_defaults_succeeds_on_core_features():
+    core_features = {
+        "Age": 26,
+        "MaritalStatus": "Single",
+        "Gender": "Female",
+        "JobRole": "Laboratory Technician",
+        "Department": "Research & Development",
+        "MonthlyIncome": 2450,
+        "OverTime": "Yes",
+        "BusinessTravel": "Travel_Frequently",
+        "WorkLifeBalance": 1,
+        "YearsAtCompany": 1,
+    }
+    result = predict_attrition(core_features, apply_defaults=True)
+
+    assert result["success"] is True
+    assert result["error"] is None
+    data = result["data"]
+    assert data["attrition"] in {"Yes", "No"}
+    assert isinstance(data["probability"], float)
+    defaulted = data["defaulted_fields"]
+    assert defaulted["DailyRate"] == 802
+    assert defaulted["YearsInCurrentRole"] == 1
+    assert defaulted["TotalWorkingYears"] == 8
+    for supplied in core_features:
+        assert supplied not in defaulted
+
+
+def test_predict_attrition_with_defaults_still_requires_core_features():
+    result = predict_attrition({"Age": 26}, apply_defaults=True)
+
+    assert result["success"] is False
+    assert result["data"] is None
+    assert result["error"]["code"] == "missing_features"
+    assert set(result["error"]["missing_fields"]) == set(CORE_REQUIRED_FEATURES) - {"Age"}
+
+
+def test_predict_attrition_with_defaults_reports_invalid_core_age():
+    core_features = {
+        "Age": "abc",
+        "MaritalStatus": "Single",
+        "JobRole": "Laboratory Technician",
+        "Department": "Research & Development",
+        "MonthlyIncome": 2450,
+        "OverTime": "Yes",
+        "BusinessTravel": "Travel_Frequently",
+        "WorkLifeBalance": 1,
+        "YearsAtCompany": 1,
+    }
+    result = predict_attrition(core_features, apply_defaults=True)
+
+    assert result["success"] is False
+    assert result["data"] is None
+    assert result["error"]["code"] == "invalid_features"
+    assert result["error"]["invalid_fields"] == ["Age"]

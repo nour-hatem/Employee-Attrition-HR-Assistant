@@ -212,3 +212,80 @@ def test_agent_unknown_tool_and_invalid_arguments_finish_cleanly():
     }
     assert json.loads(tool_msgs[1].content)["error"]["code"] == "invalid_arguments"
     assert "not-an-int" not in tool_msgs[1].content
+
+
+def test_action_node_ml_prediction_uses_llm_fallback_and_updates_features(monkeypatch):
+    from src.agent.nodes import action_node
+
+    partial_features = {k: v for k, v in SYNTHETIC_EMPLOYEE.items() if k not in {"MonthlyIncome", "Department"}}
+
+    class _ExtractorFakeLLM:
+        def invoke(self, messages):
+            return AIMessage(content='```json\n{"MonthlyIncome": 5993, "Department": "sales"}\n```')
+
+    monkeypatch.setattr("src.agent.nodes.get_llm", lambda: _ExtractorFakeLLM())
+
+    state = create_initial_state(
+        "What is the attrition risk? Income is 5993 and dept is Sales.",
+        employee_features=partial_features,
+    )
+    # Remove MonthlyIncome/Department if regex picked any up so action_node exercises the LLM fallback.
+    state["employee_features"] = dict(partial_features)
+    state["messages"].append(
+        AIMessage(content="", tool_calls=[{"name": "ml_prediction", "args": {}, "id": "call_ml_fallback"}])
+    )
+
+    update = action_node(state)
+    tool_result = update["tool_results"][0]["result"]
+    assert tool_result["success"] is True
+    assert update["employee_features"]["MonthlyIncome"] == 5993
+    assert update["employee_features"]["Department"] == "Sales"
+
+
+def test_action_node_ml_prediction_reduces_missing_fields_after_partial_llm_extraction(monkeypatch):
+    from src.agent.nodes import action_node
+
+    partial_features = {k: v for k, v in SYNTHETIC_EMPLOYEE.items() if k not in {"MonthlyIncome", "Department"}}
+
+    class _PartialExtractorFakeLLM:
+        def invoke(self, messages):
+            return AIMessage(content='{"MonthlyIncome": 5993}')
+
+    monkeypatch.setattr("src.agent.nodes.get_llm", lambda: _PartialExtractorFakeLLM())
+
+    state = create_initial_state("Check risk.", employee_features=partial_features)
+    state["employee_features"] = dict(partial_features)
+    state["messages"].append(
+        AIMessage(content="", tool_calls=[{"name": "ml_prediction", "args": {}, "id": "call_ml_partial"}])
+    )
+
+    update = action_node(state)
+    tool_result = update["tool_results"][0]["result"]
+    assert tool_result["success"] is False
+    assert tool_result["error"]["code"] == "missing_features"
+    assert tool_result["error"]["missing_fields"] == ["Department"]
+    assert update["employee_features"]["MonthlyIncome"] == 5993
+
+
+def test_action_node_natural_language_prompt_succeeds_with_defaults():
+    from src.agent.nodes import action_node
+
+    prompt = (
+        "What is the attrition risk for a 26-year-old single female laboratory technician "
+        "in Research & Development earning $2,450/month who works overtime, travels frequently, "
+        "has work-life balance 1, and has 1 year at the company?"
+    )
+    state = create_initial_state(prompt)
+    state["messages"].append(
+        AIMessage(content="", tool_calls=[{"name": "ml_prediction", "args": {}, "id": "call_ml_nl"}])
+    )
+
+    update = action_node(state)
+    tool_result = update["tool_results"][0]["result"]
+    assert tool_result["success"] is True
+    assert tool_result["data"]["attrition"] in {"Yes", "No"}
+    assert isinstance(tool_result["data"]["probability"], float)
+    assert "defaulted_fields" in tool_result["data"]
+    assert len(tool_result["data"]["defaulted_fields"]) == 20
+    assert len(update["employee_features"]) == 10
+    assert "DailyRate" not in update["employee_features"]

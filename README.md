@@ -35,7 +35,7 @@ When the graph ends with `awaiting_user`, the CLI or chat displays the prompt. T
 
 The four tools are `ml_prediction` (runs the local predictor using employee features in graph state), `vector_search` (returns matching document passages and metadata), `graph_search` (validates and runs a registered Neo4j query), and `ask_user` (returns a prompt without calling a data service). The final `generation_node` asks Gemini to answer from collected tool results and their source/limitation metadata.
 
-Employee features can come from an attached/CLI JSON record or from explicitly stated values parsed from the question. For an attrition request, the model requires 30 fields (23 numeric, 7 categorical); missing fields trigger clarification. The serialized model returns a label and probability, not causal explanations or feature attributions.
+Employee features can come from an attached/CLI JSON record or from explicitly stated values parsed from the question. The underlying model uses 30 fields (23 numeric, 7 categorical); for an attrition request, the agent requires 9 core fields (triggering clarification if any are missing) while filling unstated optional fields with dataset baseline medians/modes and disclosing any defaults used. The serialized model returns a label and probability, not causal explanations or feature attributions.
 
 The three information stores have distinct roles:
 
@@ -55,7 +55,7 @@ source .venv/bin/activate       # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-Create `.env` (there is no `.env.example`):
+Copy `.env.example` to `.env` and fill in your credentials:
 
 ```dotenv
 GOOGLE_API_KEY=your_gemini_api_key

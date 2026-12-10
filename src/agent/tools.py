@@ -12,7 +12,7 @@ def error_response(code: str, message: str) -> dict:
 
 def run_ml_prediction(employee: dict) -> dict:
     try:
-        return predict_attrition(employee)
+        return predict_attrition(employee, apply_defaults=True)
     except Exception:
         return error_response("tool_error", "Prediction failed.")
 

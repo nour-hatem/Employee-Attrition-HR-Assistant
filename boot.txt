@@ -1,0 +1,1 @@
+python -m uvicorn src.app.api:app --reload
