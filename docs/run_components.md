@@ -128,6 +128,8 @@ Run the whole pytest suite:
 python -m pytest -q
 ```
 
+Run the full suite only against a disposable Neo4j database: marked graph integration fixtures seed and reset graph data. The audit's safe subset excludes those tests with `python -m pytest -q -m 'not integration'`.
+
 Run selected component suites:
 
 ```powershell

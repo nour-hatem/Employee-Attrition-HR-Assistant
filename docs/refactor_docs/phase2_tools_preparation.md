@@ -1,5 +1,7 @@
 # Phase 2 Tools Preparation
 
+> Historical implementation note. The workflow, tests, and source paths have evolved since this preparation stage. Use the root [README](../../README.md), [current architecture](../architecture.md), and [current test report](../test_report.md) for the audited implementation.
+
 ## 1. Summary
 
 This branch adds a lazy-loading ML prediction wrapper (`src/ml/predict.py`), three error-safe adapters (`run_ml_prediction`, `run_vector_search`, `run_graph_search`), and four LangChain `@tool` registrations (`ml_prediction`, `vector_search`, `graph_search`, `ask_user`) in `src/agent/tools.py`. All tools return `{"success", "data", "error"}`. No existing implementation, graph, node, state, or other doc file was modified.

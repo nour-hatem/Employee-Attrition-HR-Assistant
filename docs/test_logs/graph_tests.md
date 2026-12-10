@@ -1,5 +1,7 @@
 # Graph test evidence
 
+> **Historical live-service report (2026-12-04).** The counts and results below are archived evidence from that run, not current test results. See [the current audit test report](../test_report.md) for the latest collection and safe test run.
+
 Date: 2026-12-04 UTC
 
 Neo4j was already running; the current container and volume were kept in place.

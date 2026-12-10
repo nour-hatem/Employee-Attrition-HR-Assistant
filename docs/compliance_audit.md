@@ -1,7 +1,7 @@
 # GymTech Cover Sheet Compliance Audit
 
 **Audit date:** 2026-12-10  
-**Repository:** current `main` working tree at commit `9e0e728`  
+**Repository:** current `main` at commit `c6cf820` (source implementation is unchanged from `ae34ac8`; this audit refresh re-ran test collection, the safe test subset, local Chroma inspection, and Neo4j availability checks)
 **Official source:** `NLU_Project_Evaluation_Cover_Sheet.pdf` and `NLU Projects - 2026.pdf`, supplied with the course materials but not checked into this repository. The Cover Sheet assigns 20 marks across eight criteria. The course instructions also require a presentation about a fine-tuned LLM and state that the selected base model must be the same model used for fine-tuning and evaluation.
 
 The reports distinguish source implementation, tests, runtime checks, and evidence that could not be obtained. The official Cover Sheet is not checked into the repository. No database reset or seed was run during this audit.

@@ -45,7 +45,8 @@ Evidence, functions, and residual risks are listed in the [previous issues verif
 - **ML reproducibility:** the notebook expects a CSV at the working directory root although the repository stores it under `data/ml/`; some training dependencies are not in root requirements. Encoder fitting before the split and SMOTE before cross-validation risk evaluation leakage.
 - **RAG deployment mismatch:** 122 of 186 existing local Chroma records have `policy_id` metadata, but checked-in ingestion does not create it. The persisted DB is ignored/untracked and absent in a fresh clone.
 - **Graph data issues:** generated cyclic policy-to-strategy links, missing graph edges, and shared-role traversal can return unrelated programs. Live Neo4j data could not be inspected because the service was unavailable.
-- **Testing gap:** 96 non-integration tests passed and 2 skipped; 15 graph integration tests were deselected to avoid fixtures that reset/reseed a database. The app `/chat` route and live multi-tool end-to-end flow lack verified coverage.
+- **Testing gap:** 96 non-integration tests passed and 2 skipped; 15 graph integration tests were deselected to avoid fixtures that reset/reseed a database. The app `/chat` route and a successful live cross-store multi-tool flow lack verified coverage.
+- **Live agent evidence:** a fresh Gemini question executed `vector_search` successfully, then attempted `graph_search`; Neo4j was unavailable. The agent generated a final response with sources/notes. This verifies iteration and failure handling, but does not validate a successful cross-store answer or factual accuracy.
 - **Operational/security limitations:** API chat state is in memory; authentication and rate limiting were not found. The tracked agent log records tool inputs and outputs without redaction.
 - **Model compatibility:** artifact metadata records scikit-learn 1.6.1; current root runtime uses 1.9.0. The tested prediction succeeded with compatibility warnings.
 

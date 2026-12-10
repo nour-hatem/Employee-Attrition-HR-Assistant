@@ -323,7 +323,7 @@ It serves `/health`, `/predict`, and `/predict/batch`; it is independent of the 
 python -m pytest -q
 ```
 
-The graph integration tests need a reachable Neo4j server and may skip otherwise. The LLM smoke test may skip when Gemini credentials or service access are unavailable. See [Testing](#testing) for checked-in coverage areas and the latest run recorded for this README task.
+**Use a disposable Neo4j database for the full suite:** graph integration fixtures seed and reset application graph data. The graph integration tests need reachable Neo4j and may skip otherwise. The LLM smoke test may skip when Gemini credentials or service access are unavailable. See [Testing](#testing) for checked-in coverage areas and the latest run recorded in the current audit report.
 
 ## Environment variables
 
@@ -417,7 +417,10 @@ The official NLU project brief requires fine-tuning the selected base model with
 - [Graph schema, seeding, and query guide](docs/graph_db.md)
 - [Graph integration contract](docs/graph_contract.md)
 - [RAG quick guide](docs/rag.md)
+- [Manual test cases based on supplied questions](docs/test_cases.md)
+- [Expanded manual scenario checklist](scenarios.md)
 - [CLI scenarios](docs/scenarios.md)
+- [Component run guide](docs/run_components.md)
 - [Policy section registry](docs/rag-policy-sections.json)
 - [Model training notebook](src/ml/employee_attrition_prediction_mlp.ipynb)
 - [License](LICENSE)

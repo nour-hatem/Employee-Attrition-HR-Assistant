@@ -1,5 +1,7 @@
 # ML Bridge Refactoring Report
 
+> Historical implementation report. Its port `8001` startup example and test counts describe an earlier repository state. For current commands and verification, see [the component run guide](../run_components.md) and [the current test report](../test_report.md).
+
 ## Overview
 
 ML inference logic has been extracted from `src/ml/attrition-api/app.py` into an independent package module at `src/ml/predictor.py`. The FastAPI service now acts as an HTTP and schema-validation adapter over `src/ml/predictor.py`, allowing Python callers to run predictions without starting an HTTP server or importing FastAPI/Pydantic.

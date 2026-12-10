@@ -66,7 +66,7 @@ If `data.results` is empty, the agent must say that the graph has no match and m
 
 ### ChromaDB bridge, citations, and honesty
 
-The graph owner's default cross-store key is the `policy_id` on a retrieved ChromaDB chunk. Pass that ID to `policy_details` to get the policy node and any linked benefits and strategies. The expected registry ID format is `RAG-37S-###`.
+The intended cross-store key is `policy_id`: pass an ID from a retrieved ChromaDB chunk to `policy_details` to get the matching policy node and any linked benefits or strategies. The expected registry ID format is `RAG-37S-###`. **Current integration limitation:** checked-in `src/vector_db/ingestion.py` does not read the policy registry or attach `policy_id`. The ignored local Chroma index inspected during the current audit had IDs on 122 of 186 records, covering 35 of 36 registry IDs; `RAG-37S-031` was absent. Those local IDs cannot be reproduced by the current ingestion code, so callers must not assume a retrieved chunk has one. A fresh index does not provide this bridge.
 
 Any policy the agent mentions must carry `policy_id`, `title`, `source_file`, and `section_heading` from an HRPolicy result. The graph owner's default is that the agent cites those returned fields and does not substitute a guessed source.
 

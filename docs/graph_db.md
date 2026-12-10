@@ -82,19 +82,20 @@ The registry's `policy_id` (for example `RAG-37S-001`) is the join key between r
 - Handbook departments and job titles come from the handbook's department title files; dataset departments, roles, and observed pairs come from the versioned CSV-derived snapshot. Each Department and JobRole has a `source` value identifying this origin.
 - Every department offers every registry benefit because benefits are company-wide in this model.
 - Training programs and retention strategies are sample graph fixtures, not handbook policies. They are marked `synthetic=true`. Each dataset department has one clearly labeled synthetic training program, recommended by each of its dataset roles.
-- HRPolicy-to-RetentionStrategy `SUPPORTS` relationships exist only for policies tagged `retention_related`. Their `basis` is `inferred`; this mapping is a graph sample, not an explicit handbook claim.
+- One shared dataset `Manager` role is attached to Human Resources, Research & Development, and Sales, and recommends each of their three synthetic programs. Because `training_for_department` traverses Department → JobRole → TrainingProgram without a department filter on the program, queries for any of these departments can return all three dataset programs.
+- HRPolicy-to-RetentionStrategy `SUPPORTS` relationships exist only for policies tagged `retention_related`. Their `basis` is `inferred`; the current seed builder assigns these policy links cyclically across the strategy IDs, so the associations are not semantically sourced and are not handbook claims.
 - `GOVERNED_BY` links use the registry source filename for department-specific title policies. Company-wide career sections from `making-a-career.md` are not assigned to a department.
 - Natural aliases are maintained in `data/graph/aliases.json`. Dataset aliases are pending the ML owner.
 
 ## Tests
 
-Start the Neo4j container and run:
+Run integration tests only against a disposable Neo4j database: the fixtures seed graph data, and some tests call reset/reseed behavior. Do not point them at a graph whose contents must be preserved. Then run:
 
 ```bash
 python -m pytest -q tests/graph
 ```
 
-Integration tests seed the graph, check stable counts and aliases, and exercise all registered graph questions with the dataset vocabulary. The agent-wrapper import test xfails while the upstream `src.ml.predict` module is absent. Integration tests skip if Neo4j is unreachable. Test outcomes are written without query values or personal data to `logs/graph_tests.log` using the application's logger.
+Integration tests seed the graph, check stable counts and aliases, and exercise all registered graph questions with the dataset vocabulary. The agent-wrapper import test now imports the implemented `src.ml.predict` module; the previous xfail note is obsolete. Integration tests skip if Neo4j is unreachable. Test outcomes are written without query values or personal data to `logs/graph_tests.log` using the application's logger.
 
 ## Manual CLI
 

@@ -10,6 +10,10 @@
 
 The assistant should answer from those passages and say when the documents do not
 contain the answer. The Basecamp handbook is sample data, not our employer's policy.
+The current checked-in ingestion code adds source metadata but does not attach the
+`policy_id` values from the policy registry. The ignored local collection may contain
+some pre-existing IDs; a newly built index cannot currently guarantee the ChromaDB to
+Neo4j policy lookup described in the architecture guide.
 
 ## Run it
 
@@ -32,7 +36,7 @@ print(result)
 Run the RAG tests with:
 
 ```powershell
-python -m pytest tests/test_rag.py -q
+python -m pytest tests/rag/test_rag.py -q
 ```
 
 ## HTTP endpoint
